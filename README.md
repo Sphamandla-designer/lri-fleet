@@ -24,6 +24,12 @@ Demo accounts (also shown on the sign-in screen):
 | Fleet Manager | manager@demo.lri.test   | demo1234   |
 | Driver        | driver@demo.lri.test    | demo1234   |
 
+## Deploying to GitHub Pages
+
+`.github/workflows/deploy-pages.yml` builds the app for the `/<repo>/` sub-path
+(`VITE_BASE_PATH`) and deploys it. In the repository's **Settings → Pages**, set
+**Source** to **GitHub Actions**. `404.html` is a copy of `index.html` so deep links work.
+
 To review loading, empty and error states, open **More → Prototype tools**.
 
 ## Stack
