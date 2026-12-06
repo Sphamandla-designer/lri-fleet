@@ -1,0 +1,65 @@
+import type { LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, ClipboardPlus, History, PackageCheck, Route as RouteIcon, Send, Wrench } from 'lucide-react';
+import { QueryBoundary } from '@/components/data/QueryBoundary';
+import { Card, CardHeader, EmptyState, RelativeTime, SkeletonList } from '@/components/ui';
+import type { ActivityType } from '@/domain/types';
+import { fromQuery } from '@/lib/combineQueries';
+import { useActivity } from '@/services/queries';
+import styles from './Dashboard.module.css';
+
+const ICON: Record<ActivityType, LucideIcon> = {
+  order_created: ClipboardPlus,
+  trip_dispatched: Send,
+  trip_departed: RouteIcon,
+  trip_delayed: CircleAlert,
+  trip_completed: PackageCheck,
+  vehicle_status_changed: Wrench,
+  alert_acknowledged: Check,
+};
+
+const ROLE_LABEL = { manager: 'Manager', driver: 'Driver', system: 'System' } as const;
+
+export function RecentActivityCard({ now, className }: { now: Date; className?: string }) {
+  const activity = useActivity(6);
+
+  return (
+    <Card as="section" aria-labelledby="activity-heading" className={className}>
+      <CardHeader title="Recent activity" titleId="activity-heading" />
+      <QueryBoundary
+        state={fromQuery(activity)}
+        errorTitle="Couldn’t load recent activity"
+        loading={<SkeletonList rows={4} rowHeight={44} label="Loading recent activity" />}
+        isEmpty={(list) => list.length === 0}
+        empty={
+          <EmptyState
+            compact
+            icon={<History size={22} />}
+            title="No recent activity"
+            description="Order, trip and vehicle updates from managers and drivers will appear here."
+          />
+        }
+      >
+        {(list) => (
+          <ul className={styles.rowList} aria-label="Recent activity">
+            {list.map((event) => {
+              const Icon = ICON[event.type];
+              return (
+                <li key={event.id} className={styles.activity}>
+                  <span className={styles.activityIcon} aria-hidden="true">
+                    <Icon size={16} />
+                  </span>
+                  <div>
+                    <p className={styles.activityMessage}>{event.message}</p>
+                    <p className={styles.activityMeta}>
+                      {event.actorName} · {ROLE_LABEL[event.actorRole]} · <RelativeTime iso={event.occurredAt} now={now} />
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </QueryBoundary>
+    </Card>
+  );
+}

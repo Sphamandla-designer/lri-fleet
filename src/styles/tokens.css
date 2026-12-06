@@ -1,0 +1,110 @@
+/*
+ * LRI Fleet design tokens.
+ * Components consume these variables only — never raw hex values.
+ */
+:root {
+  /* Brand */
+  --color-navy: #172b4d;
+  --color-navy-800: #1f3761;
+  --color-navy-050: #eef2f8;
+  --color-action: #2563eb;
+  --color-action-hover: #1d4ed8;
+  --color-action-pressed: #1e40af;
+  --color-action-soft: #ebf1fe;
+
+  /* Surfaces */
+  --color-bg: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f1f4f8;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Text */
+  --color-text: #172b4d;
+  --color-text-secondary: #64748b;
+  /* Secondary text on the grey page background (keeps ≥4.5:1). */
+  --color-text-muted-on-bg: #586a80;
+  --color-text-inverse: #ffffff;
+
+  /* Status — fill (marks, icons), ink (text ≥4.5:1 on soft & white), soft (background) */
+  --color-success: #16a36a;
+  --color-success-ink: #0b7148;
+  --color-success-soft: #e7f6ef;
+  --color-warning: #d99a24;
+  --color-warning-ink: #8a5a00;
+  --color-warning-soft: #fcf3e2;
+  --color-critical: #d94b4b;
+  --color-critical-ink: #b42323;
+  --color-critical-soft: #fcecec;
+  --color-info: #2563eb;
+  --color-info-ink: #1d4ed8;
+  --color-info-soft: #ebf1fe;
+  --color-neutral: #64748b;
+  --color-neutral-ink: #475569;
+  --color-neutral-soft: #eef1f5;
+
+  --color-focus-ring: #2563eb;
+
+  /* Typography */
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-xs: 0.75rem;   /* 12 */
+  --font-size-sm: 0.875rem;  /* 14 */
+  --font-size-md: 1rem;      /* 16 */
+  --font-size-lg: 1.125rem;  /* 18 */
+  --font-size-xl: 1.25rem;   /* 20 */
+  --font-size-2xl: 1.5rem;   /* 24 */
+  --font-size-3xl: 2rem;     /* 32 */
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.5;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* 8-point spacing (4 = half step) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 48px;
+  --space-10: 64px;
+
+  /* Layout */
+  --page-margin: 16px;
+  --content-max-width: 1200px;
+  --touch-target: 44px;
+  --top-bar-height: 56px;
+  --bottom-nav-height: 64px;
+  --side-nav-width: 240px;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Elevation — restrained */
+  --shadow-sm: 0 1px 2px rgba(23, 43, 77, 0.06);
+  --shadow-md: 0 1px 3px rgba(23, 43, 77, 0.08), 0 4px 12px rgba(23, 43, 77, 0.06);
+  --shadow-nav: 0 -1px 0 var(--color-border), 0 -4px 16px rgba(23, 43, 77, 0.05);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-margin: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-margin: 32px;
+  }
+}

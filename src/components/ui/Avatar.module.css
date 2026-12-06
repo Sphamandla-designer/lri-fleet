@@ -1,0 +1,10 @@
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-navy-050);
+  color: var(--color-navy);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+}
