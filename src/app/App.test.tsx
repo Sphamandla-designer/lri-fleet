@@ -35,13 +35,14 @@ describe('entry and demo authentication', () => {
 
   it('keeps a driver out of the manager app', async () => {
     renderApp('/manager', { signedInAs: 'driver' });
-    expect(await screen.findByText(/driver app preview/i)).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Today' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Orders' })).not.toBeInTheDocument();
   });
 
-  it('shows the driver their trip from the shared records', async () => {
-    renderApp('/driver', { signedInAs: 'driver' });
-    expect(await screen.findByText('TRP-1187')).toBeInTheDocument();
+  it('keeps a manager out of the driver app', async () => {
+    renderApp('/driver/trips', { signedInAs: 'manager' });
+    expect(await screen.findByRole('region', { name: /key figures/i })).toBeInTheDocument();
   });
 
   it('signs out from the account menu', async () => {

@@ -162,6 +162,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.delayLine {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-critical-ink);
+}
+
 /* ---------- Vehicle availability ---------- */
 .availHeadline {
   display: flex;

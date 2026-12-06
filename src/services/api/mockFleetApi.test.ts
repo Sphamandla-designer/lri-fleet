@@ -36,3 +36,23 @@ describe('mock FleetApi', () => {
     });
   });
 });
+
+describe('mock FleetApi trip actions', () => {
+  const sipho = { displayName: 'Sipho Ndlovu', role: 'driver' as const, driverId: 'dr-01' };
+
+  it('maps workflow errors to API errors and does not half-apply a failed write', async () => {
+    const api = createMockFleetApi();
+    await expect(api.performTripAction('tr-02', { type: 'resume' }, sipho)).rejects.toMatchObject({ status: 403, retryable: false });
+    await expect(api.performTripAction('tr-01', { type: 'complete', receivedBy: 'X Y' }, sipho)).rejects.toMatchObject({ status: 409 });
+    const trip = (await api.listTrips()).find((t) => t.id === 'tr-01')!;
+    expect(trip.status).toBe('in_transit');
+  });
+
+  it('shares changes between instances through browser storage', async () => {
+    const tabA = createMockFleetApi({ persist: true });
+    tabA.reset();
+    await tabA.performTripAction('tr-01', { type: 'arrive' }, sipho);
+    const tabB = createMockFleetApi({ persist: true });
+    expect((await tabB.listTrips()).find((t) => t.id === 'tr-01')?.status).toBe('delivering');
+  });
+});

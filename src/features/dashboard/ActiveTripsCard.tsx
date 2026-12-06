@@ -1,7 +1,7 @@
 import { ArrowRight, Info, Route as RouteIcon } from 'lucide-react';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { Card, CardHeader, EmptyState, ProgressBar, RelativeTime, SkeletonList, StatusChip } from '@/components/ui';
-import { tripStatusMeta } from '@/domain/labels';
+import { delayReasonLabel, tripStatusMeta } from '@/domain/labels';
 import { sortActiveTrips } from '@/domain/selectors';
 import type { Driver, Trip, Vehicle } from '@/domain/types';
 import { combineQueries } from '@/lib/combineQueries';
@@ -41,8 +41,20 @@ function TripRow({ trip, vehicle, driver, now }: { trip: Trip; vehicle?: Vehicle
           label={`${trip.reference} progress`}
           tone={trip.status === 'delayed' ? 'critical' : 'info'}
         />
-        <span>{notDeparted ? 'Not departed' : `${pct}% · ${formatEta(trip.estimatedArrivalAt, now)} left`}</span>
+        <span>
+          {notDeparted
+            ? 'Not departed'
+            : trip.status === 'delivering'
+              ? 'At destination'
+              : `${pct}% · ${formatEta(trip.estimatedArrivalAt, now)} left`}
+        </span>
       </div>
+      {trip.status === 'delayed' && trip.delay && (
+        <p className={styles.delayLine}>
+          Delay: {delayReasonLabel[trip.delay.reason]} · +{trip.delay.minutes} min
+          {trip.delay.note ? ` · “${trip.delay.note}”` : ''}
+        </p>
+      )}
       <p className={styles.tripMeta}>
         Last update <RelativeTime iso={trip.lastStatusUpdateAt} now={now} />
       </p>

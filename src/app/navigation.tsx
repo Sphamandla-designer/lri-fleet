@@ -6,11 +6,13 @@ import {
   ClipboardList,
   Ellipsis,
   House,
+  List,
   MapPin,
   PackageCheck,
   Route as RouteIcon,
   Settings,
   Truck,
+  UserRound,
   Users,
 } from 'lucide-react';
 
@@ -48,3 +50,12 @@ export const managerMoreNav: NavItem[] = [
 
 export const findMoreItem = (id: string) => managerMoreNav.find((n) => n.id === id)!;
 export const findPrimaryItem = (id: string) => managerPrimaryNav.find((n) => n.id === id)!;
+
+export const DRIVER_BASE = '/driver';
+
+/** Driver navigation — bottom bar at every width. */
+export const driverNav: NavItem[] = [
+  { id: 'today', label: 'Today', path: DRIVER_BASE, icon: House, description: 'Your current trip and next step' },
+  { id: 'trips', label: 'My trips', path: `${DRIVER_BASE}/trips`, icon: List, description: 'Active, upcoming and completed trips' },
+  { id: 'profile', label: 'Profile', path: `${DRIVER_BASE}/profile`, icon: UserRound, description: 'Licence, vehicle and account' },
+];

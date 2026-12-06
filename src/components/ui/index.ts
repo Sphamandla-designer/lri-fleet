@@ -11,3 +11,6 @@ export { EmptyState, ErrorState } from './StateMessage';
 export { StatusChip } from './StatusChip';
 export { TextField } from './TextField';
 export { KpiTile } from './KpiTile';
+export { ChoiceGroup, type Choice } from './ChoiceGroup';
+export { Dialog } from './Dialog';
+export { TextArea } from './TextArea';

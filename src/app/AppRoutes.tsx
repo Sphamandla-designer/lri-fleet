@@ -3,7 +3,11 @@ import { ManagerShell } from '@/components/layout/ManagerShell';
 import { SignInScreen } from '@/features/auth/SignInScreen';
 import { WelcomeScreen } from '@/features/auth/WelcomeScreen';
 import { DashboardScreen } from '@/features/dashboard/DashboardScreen';
-import { DriverHome } from '@/features/driver/DriverHome';
+import { DriverShell } from '@/components/layout/DriverShell';
+import { DriverProfileScreen } from '@/features/driver/DriverProfileScreen';
+import { DriverTodayScreen } from '@/features/driver/DriverTodayScreen';
+import { DriverTripScreen } from '@/features/driver/DriverTripScreen';
+import { DriverTripsScreen } from '@/features/driver/DriverTripsScreen';
 import { MoreScreen } from '@/features/manager/MoreScreen';
 import { NotificationsScreen } from '@/features/manager/NotificationsScreen';
 import { PlannedSectionScreen } from '@/features/manager/PlannedSectionScreen';
@@ -58,10 +62,16 @@ export function AppRoutes() {
         path="driver"
         element={
           <RequireRole role="driver">
-            <DriverHome />
+            <DriverShell />
           </RequireRole>
         }
-      />
+      >
+        <Route index element={<DriverTodayScreen />} />
+        <Route path="trips" element={<DriverTripsScreen />} />
+        <Route path="trips/:tripId" element={<DriverTripScreen />} />
+        <Route path="profile" element={<DriverProfileScreen />} />
+        <Route path="*" element={<NotFoundScreen homePath="/driver" />} />
+      </Route>
 
       <Route path="*" element={<NotFoundScreen />} />
     </Routes>

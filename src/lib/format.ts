@@ -8,6 +8,7 @@ const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
   hour12: false,
 });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const longDateFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 const numberFmt = new Intl.NumberFormat(LOCALE);
 
@@ -19,6 +20,7 @@ export function formatClock(iso: string, now: Date = new Date()): string {
   return d.toDateString() === now.toDateString() ? timeFmt.format(d) : dateTimeFmt.format(d);
 }
 export const formatDateTime = (iso: string | Date) => dateTimeFmt.format(new Date(iso));
+export const formatDate = (iso: string | Date) => dateFmt.format(new Date(iso));
 export const formatLongDate = (d: Date) => longDateFmt.format(d);
 export const formatNumber = (n: number) => numberFmt.format(n);
 

@@ -64,3 +64,10 @@
   color: var(--color-critical-ink);
   font-weight: var(--font-weight-medium);
 }
+
+.textarea {
+  min-height: 96px;
+  padding: var(--space-3) var(--space-4);
+  resize: vertical;
+  line-height: var(--line-height-normal);
+}

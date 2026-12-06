@@ -1,5 +1,6 @@
 import type {
   AlertSeverity,
+  DelayReason,
   OrderStatus,
   TripStatus,
   VehicleStatus,
@@ -44,4 +45,13 @@ export const vehicleTypeLabel: Record<VehicleType, string> = {
   truck_tractor: 'Truck tractor',
   rigid_truck: 'Rigid truck',
   light_delivery: 'Light delivery vehicle',
+};
+
+export const delayReasonLabel: Record<DelayReason, string> = {
+  traffic: 'Heavy traffic',
+  road_closure: 'Road closure',
+  weather: 'Weather',
+  vehicle_issue: 'Vehicle issue',
+  site_delay: 'Delay at loading or delivery site',
+  other: 'Other',
 };

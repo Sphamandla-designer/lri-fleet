@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Check, CircleAlert, ClipboardPlus, History, PackageCheck, Route as RouteIcon, Send, Wrench } from 'lucide-react';
+import { Check, CircleAlert, ClipboardPlus, Gauge, History, MapPinCheck, PackageCheck, PackageOpen, Play, Route as RouteIcon, Send, Wrench } from 'lucide-react';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { Card, CardHeader, EmptyState, RelativeTime, SkeletonList } from '@/components/ui';
 import type { ActivityType } from '@/domain/types';
@@ -10,7 +10,11 @@ import styles from './Dashboard.module.css';
 const ICON: Record<ActivityType, LucideIcon> = {
   order_created: ClipboardPlus,
   trip_dispatched: Send,
+  trip_loading: PackageOpen,
   trip_departed: RouteIcon,
+  trip_progress: Gauge,
+  trip_resumed: Play,
+  trip_arrived: MapPinCheck,
   trip_delayed: CircleAlert,
   trip_completed: PackageCheck,
   vehicle_status_changed: Wrench,

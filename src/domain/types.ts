@@ -137,6 +137,37 @@ export type TripStatus =
   | 'completed'
   | 'cancelled';
 
+export type DelayReason =
+  | 'traffic'
+  | 'road_closure'
+  | 'weather'
+  | 'vehicle_issue'
+  | 'site_delay'
+  | 'other';
+
+/** One entry in a trip's status timeline. Appended, never edited. */
+export interface TripStatusChange {
+  status: TripStatus;
+  at: ISODateString;
+  byName: string;
+  byRole: UserRole | 'system';
+  note?: string;
+}
+
+export interface TripDelay {
+  reason: DelayReason;
+  /** Minutes added to the ETA when reported. */
+  minutes: number;
+  note?: string;
+  reportedAt: ISODateString;
+}
+
+export interface DeliveryConfirmation {
+  receivedBy: string;
+  note?: string;
+  confirmedAt: ISODateString;
+}
+
 export interface Trip {
   id: string;
   reference: string;
@@ -157,6 +188,11 @@ export interface Trip {
    */
   progress: number;
   lastStatusUpdateAt: ISODateString;
+  statusHistory: TripStatusChange[];
+  /** Present while the trip is delayed. */
+  delay?: TripDelay;
+  /** Present once the delivery is confirmed by the driver. */
+  delivery?: DeliveryConfirmation;
 }
 
 /* ------------------------------------------------------------------ */
@@ -192,8 +228,12 @@ export interface OperationalAlert {
 export type ActivityType =
   | 'order_created'
   | 'trip_dispatched'
+  | 'trip_loading'
   | 'trip_departed'
+  | 'trip_progress'
   | 'trip_delayed'
+  | 'trip_resumed'
+  | 'trip_arrived'
   | 'trip_completed'
   | 'vehicle_status_changed'
   | 'alert_acknowledged';

@@ -1,3 +1,4 @@
+import type { Actor, TripAction } from '@/domain/tripWorkflow';
 import type {
   ActivityEvent,
   Client,
@@ -27,4 +28,11 @@ export interface FleetApi {
   listAlerts(): Promise<OperationalAlert[]>;
   listActivity(options?: { limit?: number }): Promise<ActivityEvent[]>;
   acknowledgeAlert(alertId: string, by: Pick<SessionUser, 'displayName' | 'role'>): Promise<OperationalAlert>;
+  /** Driver workflow step. The server validates permission and the transition. */
+  performTripAction(tripId: string, action: TripAction, actor: Actor): Promise<Trip>;
+  /**
+   * Optional push channel: called when data changed outside this client.
+   * Mock: another browser tab. Future backend: WebSocket / server-sent events.
+   */
+  subscribe?(onExternalChange: () => void): () => void;
 }

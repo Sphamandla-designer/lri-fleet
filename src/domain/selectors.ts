@@ -97,3 +97,17 @@ export function buildDashboardSummary(input: {
     criticalAlerts: open.filter((a) => a.severity === 'critical').length,
   };
 }
+
+/** A driver's trips, grouped for the driver app. */
+export function tripsForDriver(trips: readonly Trip[], driverId: string | undefined) {
+  const mine = trips.filter((t) => t.driverId === driverId);
+  const byTime = (key: 'plannedDepartureAt' | 'estimatedArrivalAt') => (a: Trip, b: Trip) =>
+    Date.parse(a[key]) - Date.parse(b[key]);
+  return {
+    active: mine.filter(isActiveTrip).sort(byTime('estimatedArrivalAt')),
+    upcoming: mine.filter((t) => t.status === 'planned').sort(byTime('plannedDepartureAt')),
+    completed: mine
+      .filter((t) => t.status === 'completed')
+      .sort((a, b) => Date.parse(b.estimatedArrivalAt) - Date.parse(a.estimatedArrivalAt)),
+  };
+}

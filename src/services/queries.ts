@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Actor, TripAction } from '@/domain/tripWorkflow';
 import type { SessionUser } from '@/domain/types';
 import { fleetApi } from './api';
 
@@ -34,5 +35,18 @@ export function useAcknowledgeAlert(user: Pick<SessionUser, 'displayName' | 'rol
       void qc.invalidateQueries({ queryKey: queryKeys.alerts() });
       void qc.invalidateQueries({ queryKey: [...queryKeys.all, 'activity'] });
     },
+  });
+}
+
+/**
+ * Driver workflow step. On success every fleet query is refreshed, so the
+ * dashboard, alerts and activity reflect the change for every role.
+ */
+export function useTripAction(actor: Actor) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tripId, action }: { tripId: string; action: TripAction }) =>
+      fleetApi.performTripAction(tripId, action, actor),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.all }),
   });
 }

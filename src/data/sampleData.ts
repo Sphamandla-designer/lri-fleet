@@ -12,6 +12,7 @@ import type {
   OperationalAlert,
   Place,
   Trip,
+  TripStatusChange,
   TransportOrder,
   Vehicle,
 } from '@/domain/types';
@@ -138,6 +139,8 @@ export function createSampleDataset(now: Date = new Date()): FleetDataset {
     { id: 'or-12', reference: 'TO-24098', clientId: 'cl-04', status: 'pending', priority: 'standard', cargoDescription: 'Shrink-wrap film rolls', weightKg: 6_100, pickup: PLACES.bloemfontein, dropoff: PLACES.midrand, requestedPickupAt: at(30), requestedDeliveryBy: at(48), createdAt: at(-0.8) },
     // Completed
     { id: 'or-13', reference: 'TO-24074', clientId: 'cl-03', status: 'delivered', priority: 'standard', cargoDescription: 'Bricks, 20 pallets', weightKg: 9_000, pickup: PLACES.pinetownDepot, dropoff: PLACES.ladysmith, requestedPickupAt: at(-30), requestedDeliveryBy: at(-22), createdAt: at(-60), tripId: 'tr-08' },
+    { id: 'or-15', reference: 'TO-24093', clientId: 'cl-02', status: 'scheduled', priority: 'standard', cargoDescription: 'Maize meal, 28 pallets', weightKg: 25_200, pickup: PLACES.cityDeep, dropoff: PLACES.durbanPort, requestedPickupAt: at(10), requestedDeliveryBy: at(26), createdAt: at(-8), tripId: 'tr-10' },
+    { id: 'or-16', reference: 'TO-24071', clientId: 'cl-06', status: 'delivered', priority: 'standard', cargoDescription: 'Steel plate, 12 bundles', weightKg: 27_400, pickup: PLACES.durbanPort, dropoff: PLACES.richardsBay, requestedPickupAt: at(-52), requestedDeliveryBy: at(-44), createdAt: at(-80), tripId: 'tr-11' },
     { id: 'or-14', reference: 'TO-24077', clientId: 'cl-01', status: 'delivered', priority: 'standard', cargoDescription: 'Paper reels, 18 units', weightKg: 24_000, pickup: PLACES.durbanPort, dropoff: PLACES.midrand, requestedPickupAt: at(-34), requestedDeliveryBy: at(-20), createdAt: at(-58), tripId: 'tr-09' },
   ];
 
@@ -171,21 +174,44 @@ export function createSampleDataset(now: Date = new Date()): FleetDataset {
     distanceKm,
     progress,
     lastStatusUpdateAt: at(lastUpdateH),
+    statusHistory: [],
   });
 
   const trips: Trip[] = [
     trip(1, 'TRP-1187', 'or-01', 'vh-01', 'dr-01', 'in_transit', PLACES.durbanPort, PLACES.cityDeep, -6.5, 1.75, 568, 0.72, -0.4),
     trip(2, 'TRP-1188', 'or-02', 'vh-02', 'dr-02', 'delayed', PLACES.richardsBay, PLACES.bloemfontein, -8.5, 4.5, 690, 0.55, -0.9),
     trip(3, 'TRP-1189', 'or-03', 'vh-03', 'dr-03', 'in_transit', PLACES.ladysmith, PLACES.midrand, -3.8, 1.5, 365, 0.61, -0.25),
-    trip(4, 'TRP-1190', 'or-04', 'vh-04', 'dr-04', 'delivering', PLACES.pinetownDepot, PLACES.pmbIndustrial, -1.6, 0.25, 72, 0.95, -0.1),
+    trip(4, 'TRP-1190', 'or-04', 'vh-04', 'dr-04', 'delivering', PLACES.pinetownDepot, PLACES.pmbIndustrial, -1.6, 0.25, 72, 1, -0.1),
     trip(5, 'TRP-1191', 'or-05', 'vh-05', 'dr-05', 'in_transit', PLACES.pmbIndustrial, PLACES.newcastle, -0.9, 2.2, 255, 0.3, -0.2),
     trip(6, 'TRP-1192', 'or-06', 'vh-06', 'dr-06', 'loading', PLACES.bloemfontein, PLACES.durbanPort, undefined, 8.5, 630, 0, -0.3),
     trip(7, 'TRP-1193', 'or-07', 'vh-08', 'dr-07', 'planned', PLACES.durbanPort, PLACES.polokwane, undefined, 26, 840, 0, -10),
     trip(8, 'TRP-1181', 'or-13', 'vh-09', 'dr-08', 'completed', PLACES.pinetownDepot, PLACES.ladysmith, -27, -22.5, 232, 1, -22.5),
     trip(9, 'TRP-1183', 'or-14', 'vh-13', 'dr-10', 'completed', PLACES.durbanPort, PLACES.midrand, -30, -21, 590, 1, -21),
+    trip(10, 'TRP-1194', 'or-15', 'vh-01', 'dr-01', 'planned', PLACES.cityDeep, PLACES.durbanPort, undefined, 22, 568, 0, -8),
+    trip(11, 'TRP-1179', 'or-16', 'vh-01', 'dr-01', 'completed', PLACES.durbanPort, PLACES.richardsBay, -51, -47.5, 180, 1, -47.5),
   ];
   // A loading trip has not departed; keep plannedDeparture close to now.
   trips[5]!.plannedDepartureAt = at(0.5);
+  // Next trip for the demo driver departs the morning after their current one.
+  trips[9]!.plannedDepartureAt = at(14);
+  trips[3]!.arrivedAt = at(-0.1);
+
+  // Delay currently reported on TRP-1188.
+  trips[1]!.delay = { reason: 'road_closure', minutes: 130, note: 'N3 closed near Harrismith', reportedAt: at(-0.9) };
+
+  const driverName = (id: string) => {
+    const d = drivers.find((x) => x.id === id);
+    return d ? `${d.firstName} ${d.lastName}` : 'Driver';
+  };
+  const DELIVERED_TO: Record<string, string> = { 'tr-08': 'N. Pillay', 'tr-09': 'K. Sithole', 'tr-11': 'M. Ferreira' };
+  for (const t of trips) t.statusHistory = buildHistory(t, driverName(t.driverId));
+  for (const t of trips) {
+    if (t.status === 'completed') {
+      const receivedBy = DELIVERED_TO[t.id] ?? 'Site receiving clerk';
+      t.delivery = { receivedBy, confirmedAt: t.statusHistory.at(-1)!.at };
+      t.statusHistory.at(-1)!.note = `Received by ${receivedBy}`;
+    }
+  }
 
   const alerts: OperationalAlert[] = [
     { id: 'al-01', severity: 'critical', category: 'trip_delay', title: 'Trip TRP-1188 running late', message: 'Driver reported a road closure near Harrismith. Revised ETA is 2 h 10 min after the requested delivery time.', createdAt: at(-0.9), related: { kind: 'trip', id: 'tr-02' } },
@@ -210,4 +236,23 @@ export function createSampleDataset(now: Date = new Date()): FleetDataset {
   ];
 
   return { vehicles, drivers, clients, orders, trips, alerts, activity };
+}
+
+/** Plausible status timeline for a sample trip. */
+function buildHistory(t: Trip, driver: string): TripStatusChange[] {
+  const h: TripStatusChange[] = [];
+  const shift = (iso: string, hours: number) => new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
+  const add = (status: TripStatusChange['status'], at: string, byDriver = true, note?: string) =>
+    h.push({ status, at, byName: byDriver ? driver : 'Operations desk', byRole: byDriver ? 'driver' : 'manager', note });
+
+  const dispatchedAt = shift(t.departedAt ?? t.plannedDepartureAt, -10);
+  add('planned', dispatchedAt, false, 'Dispatched');
+  if (t.status === 'planned') return h;
+  add('loading', t.departedAt ? shift(t.departedAt, -1) : t.lastStatusUpdateAt);
+  if (!t.departedAt) return h;
+  add('in_transit', t.departedAt);
+  if (t.status === 'delayed') add('delayed', t.lastStatusUpdateAt, true, 'Road closure · +130 min · N3 closed near Harrismith');
+  if (t.status === 'delivering' || t.status === 'completed') add('delivering', t.arrivedAt!);
+  if (t.status === 'completed') add('completed', shift(t.arrivedAt!, 0.6));
+  return h;
 }

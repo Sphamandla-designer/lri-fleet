@@ -1,0 +1,122 @@
+/* ---------- Route stops ---------- */
+.stops {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--space-3);
+}
+
+.stop:first-child::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 22px;
+  bottom: calc(var(--space-4) * -1 - 2px);
+  width: 2px;
+  background: var(--color-border-strong);
+}
+
+.stopMarker {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-navy);
+}
+
+.origin .stopMarker {
+  border: 2px solid var(--color-navy);
+}
+
+.originDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-navy);
+}
+
+.destination .stopMarker {
+  background: var(--color-navy);
+  color: var(--color-text-inverse);
+}
+
+.stopLabel {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.stopName {
+  font-weight: var(--font-weight-semibold);
+}
+
+.stopMeta {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Timeline ---------- */
+.timeline {
+  display: grid;
+}
+
+.event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.event:last-child {
+  padding-bottom: 0;
+}
+
+.event:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 20px;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-border);
+}
+
+.eventDot {
+  width: 12px;
+  height: 12px;
+  margin: 5px 4px 0;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+
+.event:last-child .eventDot {
+  background: var(--color-action);
+  box-shadow: 0 0 0 4px var(--color-action-soft);
+}
+
+.eventTitle {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+}
+
+.eventMeta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.eventNote {
+  margin-top: 2px;
+  font-size: var(--font-size-sm);
+}
