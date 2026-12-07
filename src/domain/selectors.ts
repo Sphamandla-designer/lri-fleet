@@ -40,8 +40,11 @@ export function countVehiclesByStatus(vehicles: readonly Vehicle[]): Record<Vehi
   return counts;
 }
 
+/** Orders waiting on the manager: client requests to review, confirmed orders not yet fully planned. */
+export const AWAITING_ACTION_ORDER_STATUSES: readonly TransportOrder['status'][] = ['submitted', 'confirmed'];
+
 export function pendingOrders(orders: readonly TransportOrder[]): TransportOrder[] {
-  return orders.filter((o) => o.status === 'pending');
+  return orders.filter((o) => AWAITING_ACTION_ORDER_STATUSES.includes(o.status));
 }
 
 /** Unacknowledged alerts, most severe first, then newest first. */
@@ -98,16 +101,24 @@ export function buildDashboardSummary(input: {
   };
 }
 
-/** A driver's trips, grouped for the driver app. */
+/**
+ * A driver's trips, grouped for the driver app. Planned trips are manager-only
+ * until dispatched; cancelled ones disappear from the driver's lists.
+ */
 export function tripsForDriver(trips: readonly Trip[], driverId: string | undefined) {
-  const mine = trips.filter((t) => t.driverId === driverId);
+  const mine = driverId ? trips.filter((t) => t.driverId === driverId && t.status !== 'planned' && t.status !== 'cancelled') : [];
   const byTime = (key: 'plannedDepartureAt' | 'estimatedArrivalAt') => (a: Trip, b: Trip) =>
     Date.parse(a[key]) - Date.parse(b[key]);
   return {
     active: mine.filter(isActiveTrip).sort(byTime('estimatedArrivalAt')),
-    upcoming: mine.filter((t) => t.status === 'planned').sort(byTime('plannedDepartureAt')),
+    upcoming: mine.filter((t) => t.status === 'dispatched' || t.status === 'accepted').sort(byTime('plannedDepartureAt')),
     completed: mine
       .filter((t) => t.status === 'completed')
-      .sort((a, b) => Date.parse(b.estimatedArrivalAt) - Date.parse(a.estimatedArrivalAt)),
+      .sort((a, b) => Date.parse(b.completedAt ?? b.estimatedArrivalAt) - Date.parse(a.completedAt ?? a.estimatedArrivalAt)),
   };
+}
+
+/** Trips awaiting dispatch, soonest departure first. */
+export function tripsAwaitingDispatch(trips: readonly Trip[]): Trip[] {
+  return trips.filter((t) => t.status === 'planned').sort((a, b) => Date.parse(a.plannedDepartureAt) - Date.parse(b.plannedDepartureAt));
 }

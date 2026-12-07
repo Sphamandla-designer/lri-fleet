@@ -32,7 +32,8 @@ function TripGroup({ title, trips, when }: { title: string; trips: Trip[]; when:
                       <StatusChip tone={meta.tone}>{meta.label}</StatusChip>
                     </p>
                     <p className={styles.tripLinkRoute}>
-                      {t.origin.city} → {t.destination.city}
+                      {t.origin.city} → {t.stops.at(-1)?.place.city}
+                      {t.stops.length > 1 ? ` · ${t.stops.length} stops` : ''}
                     </p>
                     <p className={styles.tripLinkMeta}>{when(t)}</p>
                   </div>
@@ -80,7 +81,7 @@ export function DriverTripsScreen() {
             <TripGroup
               title="Completed"
               trips={view.trips.completed}
-              when={(t) => `Delivered ${formatClock(t.delivery?.confirmedAt ?? t.arrivedAt ?? t.estimatedArrivalAt, now)}`}
+              when={(t) => `Completed ${formatClock(t.completedAt ?? t.estimatedArrivalAt, now)}`}
             />
           </div>
         )}

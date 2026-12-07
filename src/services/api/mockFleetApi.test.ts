@@ -43,7 +43,7 @@ describe('mock FleetApi trip actions', () => {
   it('maps workflow errors to API errors and does not half-apply a failed write', async () => {
     const api = createMockFleetApi();
     await expect(api.performTripAction('tr-02', { type: 'resume' }, sipho)).rejects.toMatchObject({ status: 403, retryable: false });
-    await expect(api.performTripAction('tr-01', { type: 'complete', receivedBy: 'X Y' }, sipho)).rejects.toMatchObject({ status: 409 });
+    await expect(api.performTripAction('tr-01', { type: 'complete_stop', outcome: 'delivered', quantityDelivered: 22, receivedBy: 'X Y' }, sipho)).rejects.toMatchObject({ status: 409 });
     const trip = (await api.listTrips()).find((t) => t.id === 'tr-01')!;
     expect(trip.status).toBe('in_transit');
   });
@@ -54,5 +54,43 @@ describe('mock FleetApi trip actions', () => {
     await tabA.performTripAction('tr-01', { type: 'arrive' }, sipho);
     const tabB = createMockFleetApi({ persist: true });
     expect((await tabB.listTrips()).find((t) => t.id === 'tr-01')?.status).toBe('delivering');
+  });
+});
+
+describe('mock FleetApi operations', () => {
+  const manager = { displayName: 'Test Manager', role: 'manager' as const };
+
+  it('creates one order per idempotency key, even when submitted twice', async () => {
+    const api = createMockFleetApi();
+    const [base] = await api.listOrders();
+    const input = {
+      clientId: 'cl-03',
+      priority: 'standard' as const,
+      collection: base!.collection,
+      delivery: base!.delivery,
+      cargo: { description: 'Bricks', quantity: 10, unit: 'pallets' as const, handling: [] },
+      collectionDate: new Date(Date.now() + 86_400_000).toISOString(),
+      requiredDeliveryBy: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    };
+    const before = (await api.listOrders()).length;
+    const [a, b] = await Promise.all([
+      api.createOrder(input, 'confirm', manager, { idempotencyKey: 'k1' }),
+      api.createOrder(input, 'confirm', manager, { idempotencyKey: 'k1' }),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect((await api.listOrders()).length).toBe(before + 1);
+  });
+
+  it('returns field errors for invalid input', async () => {
+    const api = createMockFleetApi();
+    await expect(api.createClient({ name: '', status: 'active', address: { name: '', city: '', province: '' }, contacts: [] }, manager)).rejects.toMatchObject({
+      status: 422,
+      fieldErrors: expect.objectContaining({ name: expect.any(String), contacts: expect.any(String) }),
+    });
+  });
+
+  it('only lets managers run operations', async () => {
+    const api = createMockFleetApi();
+    await expect(api.cancelTrip('tr-12', 'No longer needed', { displayName: 'Sipho', role: 'driver', driverId: 'dr-01' })).rejects.toMatchObject({ status: 403 });
   });
 });

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Check, CircleAlert, ClipboardPlus, Gauge, History, MapPinCheck, PackageCheck, PackageOpen, Play, Route as RouteIcon, Send, Wrench } from 'lucide-react';
+import { Ban, Building2, Check, CircleAlert, CircleCheck, CircleX, ClipboardCheck, ClipboardPen, ClipboardPlus, Gauge, History, Inbox, MapPinCheck, PackageCheck, PackageOpen, Play, Route as RouteIcon, Send, ThumbsUp, UserPen, Wrench } from 'lucide-react';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { Card, CardHeader, EmptyState, RelativeTime, SkeletonList } from '@/components/ui';
 import type { ActivityType } from '@/domain/types';
@@ -8,7 +8,21 @@ import { useActivity } from '@/services/queries';
 import styles from './Dashboard.module.css';
 
 const ICON: Record<ActivityType, LucideIcon> = {
+  client_created: Building2,
+  client_updated: Building2,
   order_created: ClipboardPlus,
+  order_submitted: Inbox,
+  order_confirmed: ClipboardCheck,
+  order_updated: ClipboardPen,
+  order_cancelled: Ban,
+  order_delivered: CircleCheck,
+  trip_planned: RouteIcon,
+  trip_updated: RouteIcon,
+  trip_accepted: ThumbsUp,
+  trip_cancelled: Ban,
+  stop_delivered: PackageCheck,
+  stop_failed: CircleX,
+  driver_updated: UserPen,
   trip_dispatched: Send,
   trip_loading: PackageOpen,
   trip_departed: RouteIcon,
@@ -21,7 +35,7 @@ const ICON: Record<ActivityType, LucideIcon> = {
   alert_acknowledged: Check,
 };
 
-const ROLE_LABEL = { manager: 'Manager', driver: 'Driver', system: 'System' } as const;
+const ROLE_LABEL = { manager: 'Manager', driver: 'Driver', client: 'Client', system: 'System' } as const;
 
 export function RecentActivityCard({ now, className }: { now: Date; className?: string }) {
   const activity = useActivity(6);

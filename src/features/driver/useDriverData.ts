@@ -10,6 +10,7 @@ export interface DriverView {
   trips: ReturnType<typeof tripsForDriver>;
   vehicleById: Map<string, Vehicle>;
   ordersFor: (trip: Trip) => TransportOrder[];
+  orderById: Map<string, TransportOrder>;
   clientById: Map<string, Client>;
 }
 
@@ -29,7 +30,9 @@ export function useDriverData() {
       trips: tripsForDriver(trips, user.driverId),
       vehicleById: new Map(vehicles.map((v) => [v.id, v])),
       clientById: new Map(clients.map((c) => [c.id, c])),
-      ordersFor: (trip) => trip.orderIds.map((id) => orderById.get(id)).filter((o): o is TransportOrder => Boolean(o)),
+      orderById,
+      ordersFor: (trip) =>
+        [...new Set(trip.stops.map((s) => s.orderId))].map((id) => orderById.get(id)).filter((o): o is TransportOrder => Boolean(o)),
     };
   }, [state.data, user.driverId]);
   return { ...state, data: view };

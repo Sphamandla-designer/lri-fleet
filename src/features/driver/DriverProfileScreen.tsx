@@ -4,15 +4,16 @@ import { AccountCard } from '@/components/layout/AccountCard';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PrototypeTools } from '@/components/prototype/PrototypeTools';
 import { Card, CardHeader, EmptyState, SkeletonList, StatusChip } from '@/components/ui';
+import { licenceCodeLabel } from '@/domain/labels';
 import { expiryStatus } from '@/domain/compliance';
 import { useNow } from '@/hooks/useNow';
 import { formatDate } from '@/lib/format';
 import { useDriverData } from './useDriverData';
 import styles from './Driver.module.css';
 
-const LICENCE_LABEL = { C1: 'Code C1', EC: 'Code EC', EC1: 'Code EC1', B: 'Code B' } as const;
 
-function Expiry({ iso, now }: { iso: string; now: Date }) {
+function Expiry({ iso, now }: { iso: string | undefined; now: Date }) {
+  if (!iso) return <dd>Not on record</dd>;
   const s = expiryStatus(iso, now);
   return (
     <dd className={styles.factWithChip}>
@@ -54,7 +55,7 @@ export function DriverProfileScreen() {
                   <CardHeader title="Licence and permits" titleId="licence-heading" />
                   <dl className={styles.facts}>
                     <dt>Licence</dt>
-                    <dd>{LICENCE_LABEL[me.licenceCode]}</dd>
+                    <dd>{licenceCodeLabel[me.licenceCode]}</dd>
                     <dt>Licence expiry</dt>
                     <Expiry iso={me.licenceExpiry} now={now} />
                     <dt>PrDP expiry</dt>

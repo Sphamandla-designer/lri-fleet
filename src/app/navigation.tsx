@@ -31,17 +31,17 @@ export const MANAGER_BASE = '/manager';
 /** Primary manager navigation — bottom bar on mobile, side rail on desktop. */
 export const managerPrimaryNav: NavItem[] = [
   { id: 'home', label: 'Home', path: MANAGER_BASE, icon: House, description: 'Operations overview' },
-  { id: 'orders', label: 'Orders', path: `${MANAGER_BASE}/orders`, icon: ClipboardList, planned: true, description: 'Transport orders from clients' },
-  { id: 'trips', label: 'Trips', path: `${MANAGER_BASE}/trips`, icon: RouteIcon, planned: true, description: 'Dispatch and trip management' },
+  { id: 'orders', label: 'Orders', path: `${MANAGER_BASE}/orders`, icon: ClipboardList, description: 'Transport orders and client requests' },
+  { id: 'trips', label: 'Trips', path: `${MANAGER_BASE}/trips`, icon: RouteIcon, description: 'Trip planning and dispatch' },
   { id: 'tracking', label: 'Tracking', path: `${MANAGER_BASE}/tracking`, icon: MapPin, planned: true, description: 'Vehicle positions and route progress' },
-  { id: 'fleet', label: 'Fleet', path: `${MANAGER_BASE}/fleet`, icon: Truck, planned: true, description: 'Vehicles, availability and compliance' },
+  { id: 'fleet', label: 'Fleet', path: `${MANAGER_BASE}/fleet`, icon: Truck, description: 'Vehicles, availability and compliance' },
   { id: 'more', label: 'More', path: `${MANAGER_BASE}/more`, icon: Ellipsis, description: 'Drivers, clients, reports and settings' },
 ];
 
 /** Sections listed under "More". */
 export const managerMoreNav: NavItem[] = [
-  { id: 'drivers', label: 'Drivers', path: `${MANAGER_BASE}/more/drivers`, icon: Users, planned: true, description: 'Driver profiles, licences and availability' },
-  { id: 'clients', label: 'Clients', path: `${MANAGER_BASE}/more/clients`, icon: Building2, planned: true, description: 'Client accounts and contacts' },
+  { id: 'drivers', label: 'Drivers', path: `${MANAGER_BASE}/more/drivers`, icon: Users, description: 'Driver profiles, licences and availability' },
+  { id: 'clients', label: 'Clients', path: `${MANAGER_BASE}/more/clients`, icon: Building2, description: 'Client organisations, contacts and order history' },
   { id: 'deliveries', label: 'Deliveries', path: `${MANAGER_BASE}/more/deliveries`, icon: PackageCheck, planned: true, description: 'Proof of delivery and delivery history' },
   { id: 'reports', label: 'Reports', path: `${MANAGER_BASE}/more/reports`, icon: ChartColumn, planned: true, description: 'Operational performance reporting' },
   { id: 'notifications', label: 'Notifications', path: `${MANAGER_BASE}/more/notifications`, icon: Bell, description: 'Operational alerts' },

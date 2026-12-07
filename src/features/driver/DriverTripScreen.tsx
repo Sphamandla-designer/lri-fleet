@@ -3,8 +3,9 @@ import { useParams } from 'react-router';
 import { DRIVER_BASE } from '@/app/navigation';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ButtonLink, Card, CardHeader, EmptyState, SkeletonList, StatusChip } from '@/components/ui';
-import { orderStatusMeta } from '@/domain/labels';
+import { ButtonLink, Card, CardHeader, EmptyState, Notice, SkeletonList, StatusChip } from '@/components/ui';
+import { deliveryOutcomeMeta, failedReasonLabel, formatQuantity, handlingLabel } from '@/domain/labels';
+import { orderedStops } from '@/domain/tripWorkflow';
 import type { Trip } from '@/domain/types';
 import { useNow } from '@/hooks/useNow';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -52,16 +53,18 @@ export function DriverTripScreen() {
     >
       {(view) => {
         const trip = find(view)!;
-        const orders = view.ordersFor(trip);
-        const vehicle = view.vehicleById.get(trip.vehicleId);
+        const vehicle = trip.vehicleId ? view.vehicleById.get(trip.vehicleId) : undefined;
         const isActive = view.trips.active.some((t) => t.id === trip.id);
         const isNext = view.trips.upcoming[0]?.id === trip.id;
-        const blocked = trip.status === 'planned' && (view.trips.active.length > 0 || !isNext);
+        // Accepting is always possible; starting waits for the current trip.
+        const blocked = trip.status === 'accepted' && (view.trips.active.length > 0 || !isNext);
+        const recorded = orderedStops(trip).filter((st) => st.delivery);
+        const finalCity = trip.stops.at(-1)?.place.city;
         return (
           <>
             <PageHeader
               title={trip.reference}
-              description={`${trip.origin.city} → ${trip.destination.city} · ${formatNumber(trip.distanceKm)} km`}
+              description={`${trip.origin.city} → ${finalCity}${trip.stops.length > 1 ? ` · ${trip.stops.length} stops` : ''}${trip.distanceKm ? ` · ${formatNumber(trip.distanceKm)} km` : ''}`}
               back={back}
             />
             <div className={styles.stack}>
@@ -82,48 +85,120 @@ export function DriverTripScreen() {
                 />
               )}
 
-              {trip.delivery && (
+              {trip.notes && (
+                <Notice tone="info" title="Notes from your fleet manager">
+                  {trip.notes}
+                </Notice>
+              )}
+
+              {recorded.length > 0 && (
                 <Card as="section" aria-labelledby="delivery-heading">
-                  <CardHeader title="Delivery confirmed" titleId="delivery-heading" />
-                  <dl className={styles.facts}>
-                    <dt>Received by</dt>
-                    <dd>{trip.delivery.receivedBy}</dd>
-                    <dt>Confirmed</dt>
-                    <dd>{formatDateTime(trip.delivery.confirmedAt)}</dd>
-                    {trip.delivery.note && (
-                      <>
-                        <dt>Note</dt>
-                        <dd>{trip.delivery.note}</dd>
-                      </>
-                    )}
-                  </dl>
+                  <CardHeader title="Deliveries recorded" titleId="delivery-heading" />
+                  {recorded.map((st) => {
+                    const d = st.delivery!;
+                    const meta = deliveryOutcomeMeta[d.outcome];
+                    return (
+                      <div key={st.id} className={styles.orderBlock}>
+                        <p className={styles.orderRef}>
+                          Stop {st.sequence} · {st.place.name} <StatusChip tone={meta.tone}>{meta.label}</StatusChip>
+                        </p>
+                        <dl className={styles.facts}>
+                          {d.receivedBy && (
+                            <>
+                              <dt>Received by</dt>
+                              <dd>{d.receivedBy}</dd>
+                            </>
+                          )}
+                          <dt>Quantity</dt>
+                          <dd>
+                            {d.quantityDelivered} of {st.quantity}
+                          </dd>
+                          {d.failureReason && (
+                            <>
+                              <dt>Reason</dt>
+                              <dd>{failedReasonLabel[d.failureReason]}</dd>
+                            </>
+                          )}
+                          <dt>Recorded</dt>
+                          <dd>{formatDateTime(d.recordedAt)}</dd>
+                          {d.notes && (
+                            <>
+                              <dt>Note</dt>
+                              <dd>{d.notes}</dd>
+                            </>
+                          )}
+                          <dt>Photo / signature</dt>
+                          <dd>Capture planned — not yet available</dd>
+                        </dl>
+                      </div>
+                    );
+                  })}
                 </Card>
               )}
 
               <Card as="section" aria-labelledby="cargo-heading">
-                <CardHeader title="Cargo and client" titleId="cargo-heading" />
-                {orders.map((o) => {
-                  const client = view.clientById.get(o.clientId);
+                <CardHeader title="Cargo by stop" titleId="cargo-heading" />
+                {orderedStops(trip).map((st) => {
+                  const o = view.orderById.get(st.orderId);
+                  const client = o ? view.clientById.get(o.clientId) : undefined;
                   return (
-                    <div key={o.id} className={styles.orderBlock}>
+                    <div key={st.id} className={styles.orderBlock}>
                       <p className={styles.orderRef}>
-                        Order {o.reference} <StatusChip tone={orderStatusMeta[o.status].tone}>{orderStatusMeta[o.status].label}</StatusChip>
+                        Stop {st.sequence} · {st.place.name}, {st.place.city}
                       </p>
                       <dl className={styles.facts}>
-                        <dt>Cargo</dt>
-                        <dd>{o.cargoDescription}</dd>
+                        {o && (
+                          <>
+                            <dt>Cargo</dt>
+                            <dd>
+                              {formatQuantity(st.quantity, o.cargo.unit)} {o.cargo.description.toLowerCase()}
+                            </dd>
+                          </>
+                        )}
                         <dt>Weight</dt>
-                        <dd>{formatNumber(o.weightKg)} kg</dd>
-                        <dt>Deliver by</dt>
-                        <dd>{formatDateTime(o.requestedDeliveryBy)}</dd>
+                        <dd>{st.weightKg !== undefined ? `${formatNumber(st.weightKg)} kg` : 'Not provided'}</dd>
+                        {o && o.cargo.handling.length > 0 && (
+                          <>
+                            <dt>Handling</dt>
+                            <dd>{o.cargo.handling.map((h) => handlingLabel[h]).join(', ')}</dd>
+                          </>
+                        )}
+                        {o && (
+                          <>
+                            <dt>Deliver by</dt>
+                            <dd>{formatDateTime(o.requiredDeliveryBy)}</dd>
+                          </>
+                        )}
+                        {st.place.street && (
+                          <>
+                            <dt>Address</dt>
+                            <dd>
+                              {st.place.street}
+                              {st.place.suburb ? `, ${st.place.suburb}` : ''}, {st.place.city}
+                            </dd>
+                          </>
+                        )}
+                        {st.contact && (
+                          <>
+                            <dt>Site contact</dt>
+                            <dd>
+                              {st.contact.name} · <a href={`tel:${st.contact.phone.replace(/\s/g, '')}`}>{st.contact.phone}</a>
+                            </dd>
+                          </>
+                        )}
                         {client && (
                           <>
                             <dt>Client</dt>
-                            <dd>{client.name}</dd>
-                            <dt>Contact</dt>
                             <dd>
-                              {client.contactName} · {client.contactPhone}
+                              {client.name}
+                              {o?.reference ? ` · ${o.reference}` : ''}
                             </dd>
+                          </>
+                        )}
+                        {o?.specialInstructions && (
+                          <>
+                            <dt>Instructions</dt>
+                            <dd>{o.specialInstructions}</dd>
                           </>
                         )}
                       </dl>

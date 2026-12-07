@@ -28,7 +28,10 @@ function TripRow({ trip, vehicle, driver, now }: { trip: Trip; vehicle?: Vehicle
       <p className={styles.route}>
         <span>{trip.origin.city}</span>
         <ArrowRight size={16} className={styles.routeArrow} aria-label="to" />
-        <span>{trip.destination.city}</span>
+        <span>
+          {trip.stops.at(-1)?.place.city}
+          {trip.stops.length > 1 ? ` (${trip.stops.length} stops)` : ''}
+        </span>
       </p>
       <p className={styles.tripMeta}>
         {driver ? `${driver.firstName} ${driver.lastName}` : 'Unassigned driver'}
@@ -101,8 +104,8 @@ export function ActiveTripsCard({ now, className }: { now: Date; className?: str
                   <TripRow
                     key={t.id}
                     trip={t}
-                    vehicle={vehicleById.get(t.vehicleId)}
-                    driver={driverById.get(t.driverId)}
+                    vehicle={t.vehicleId ? vehicleById.get(t.vehicleId) : undefined}
+                    driver={t.driverId ? driverById.get(t.driverId) : undefined}
                     now={now}
                   />
                 ))}

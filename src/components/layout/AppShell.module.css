@@ -198,3 +198,14 @@
     padding-bottom: var(--space-8);
   }
 }
+
+.flash {
+  margin-bottom: var(--space-4);
+}
+
+.flashRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

@@ -46,11 +46,8 @@ export function DriverTodayScreen() {
         {(view) => {
           const current = view.trips.active[0];
           const next = view.trips.upcoming[0];
-          const vehicle = current
-            ? view.vehicleById.get(current.vehicleId)
-            : next
-              ? view.vehicleById.get(next.vehicleId)
-              : undefined;
+          const vehicleId = current?.vehicleId ?? next?.vehicleId;
+          const vehicle = vehicleId ? view.vehicleById.get(vehicleId) : undefined;
           const disc = vehicle ? expiryStatus(vehicle.licenceDiscExpiry, now) : undefined;
           return (
             <div className={styles.stack}>
@@ -61,8 +58,8 @@ export function DriverTodayScreen() {
                   view={view}
                   now={now}
                   heading="Next trip"
-                  actionable={!current}
-                  blockedReason={current ? `You can start this after completing ${current.reference}.` : undefined}
+                  actionable={!current || next.status === 'dispatched'}
+                  blockedReason={current && next.status !== 'dispatched' ? `You can start this after completing ${current.reference}.` : undefined}
                 />
               )}
               {vehicle && disc && (

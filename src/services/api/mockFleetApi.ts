@@ -1,5 +1,12 @@
 import { createSampleDataset, type FleetDataset } from '@/data/sampleData';
-import { applyTripAction, WorkflowError, type WorkflowErrorCode } from '@/domain/tripWorkflow';
+import { createClient, updateClient } from '@/domain/clients';
+import { dispatchTrip } from '@/domain/dispatch';
+import { DomainError, type DomainErrorCode } from '@/domain/errors';
+import { setVehicleStatus, updateDriver } from '@/domain/fleet';
+import { cancelOrder, confirmOrder, createOrder, updateOrder } from '@/domain/orders';
+import { cancelTrip, createTrip, updateTripPlan } from '@/domain/planning';
+import type { Actor, OpContext } from '@/domain/records';
+import { applyTripAction } from '@/domain/tripWorkflow';
 import { prototypeSettings } from '@/state/prototypeSettings';
 import { ApiError } from './errors';
 import type { FleetApi } from './FleetApi';
@@ -8,17 +15,19 @@ const EMPTY: FleetDataset = {
   vehicles: [],
   drivers: [],
   clients: [],
+  clientUsers: [],
   orders: [],
   trips: [],
   alerts: [],
   activity: [],
 };
 
-const STORAGE_KEY = 'lri-fleet:mock-db:v2';
+/** v3: Stage 3 schema (clients, multi-stop trips). Older saved data is ignored. */
+const STORAGE_KEY = 'lri-fleet:mock-db:v3';
 /** Sample timestamps are relative to "now"; reseed stale demo data. */
 const MAX_AGE_MS = 12 * 3_600_000;
 
-const STATUS_FOR: Record<WorkflowErrorCode, number> = {
+const STATUS_FOR: Record<DomainErrorCode, number> = {
   not_found: 404,
   forbidden: 403,
   conflict: 409,
@@ -29,6 +38,8 @@ const STATUS_FOR: Record<WorkflowErrorCode, number> = {
 interface StoredDb {
   seededAt: number;
   data: FleetDataset;
+  /** Idempotency key → id of the record it created. */
+  created?: Record<string, string>;
 }
 
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -52,7 +63,7 @@ function readStored(): StoredDb | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDb;
-    if (!parsed?.data?.trips || Date.now() - parsed.seededAt > MAX_AGE_MS) return null;
+    if (!parsed?.data?.trips || !parsed.data.clientUsers || Date.now() - parsed.seededAt > MAX_AGE_MS) return null;
     return parsed;
   } catch {
     return null;
@@ -66,10 +77,12 @@ function readStored(): StoredDb | null {
 export function createMockFleetApi({ seed, persist = false }: MockOptions = {}): MockFleetApi {
   let seededAt = Date.now();
   let db: FleetDataset;
+  let created: Record<string, string> = {};
   const stored = persist ? readStored() : null;
   if (stored) {
     db = stored.data;
     seededAt = stored.seededAt;
+    created = stored.created ?? {};
   } else {
     db = clone(seed ?? createSampleDataset());
   }
@@ -81,7 +94,7 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
   const save = () => {
     if (!persist) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ seededAt, data: db } satisfies StoredDb));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ seededAt, data: db, created } satisfies StoredDb));
     } catch {
       /* storage full or unavailable — keep working in memory */
     }
@@ -94,6 +107,7 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
       const next = readStored();
       db = next?.data ?? clone(createSampleDataset());
       seededAt = next?.seededAt ?? Date.now();
+      created = next?.created ?? {};
       listeners.forEach((l) => l());
     });
   }
@@ -120,11 +134,35 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
         save();
         return result;
       } catch (err) {
-        if (err instanceof WorkflowError) {
-          throw new ApiError(err.message, { status: STATUS_FOR[err.code], retryable: false });
+        if (err instanceof DomainError) {
+          throw new ApiError(err.message, { status: STATUS_FOR[err.code], retryable: false, fieldErrors: err.fieldErrors });
         }
         throw err;
       }
+    });
+  }
+
+  /** Applies a domain rule as `actor`. */
+  const op = <T,>(actor: Actor, rule: (ctx: OpContext) => T) =>
+    write((records) => rule({ records, actor, now: new Date(), newId }));
+
+  /**
+   * Create with an idempotency key: a repeated key returns the record the
+   * first call created instead of creating a duplicate.
+   */
+  function create<T extends { id: string }>(
+    actor: Actor,
+    key: string | undefined,
+    find: (d: FleetDataset, id: string) => T | undefined,
+    rule: (ctx: OpContext) => T,
+  ): Promise<T> {
+    return write((records) => {
+      const previous = key ? created[key] : undefined;
+      const existing = previous ? find(records, previous) : undefined;
+      if (existing) return existing;
+      const record = rule({ records, actor, now: new Date(), newId });
+      if (key) created[key] = record.id;
+      return record;
     });
   }
 
@@ -132,6 +170,7 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
     kind: 'mock',
     reset(nextSeed = createSampleDataset()) {
       db = clone(nextSeed);
+      created = {};
       seededAt = Date.now();
       if (persist) {
         try {
@@ -149,6 +188,7 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
     listVehicles: () => respond((d) => d.vehicles),
     listDrivers: () => respond((d) => d.drivers),
     listClients: () => respond((d) => d.clients),
+    listClientUsers: () => respond((d) => d.clientUsers),
     listOrders: () => respond((d) => d.orders),
     listTrips: () => respond((d) => d.trips),
     listAlerts: () => respond((d) => d.alerts),
@@ -179,6 +219,21 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
         return alert;
       });
     },
+    createClient: (input, actor, o) =>
+      create(actor, o?.idempotencyKey, (d, id) => d.clients.find((c) => c.id === id), (ctx) => createClient(ctx, input)),
+    updateClient: (id, input, actor) => op(actor, (ctx) => updateClient(ctx, id, input)),
+    createOrder: (input, mode, actor, o) =>
+      create(actor, o?.idempotencyKey, (d, id) => d.orders.find((x) => x.id === id), (ctx) => createOrder(ctx, input, mode)),
+    updateOrder: (id, input, actor) => op(actor, (ctx) => updateOrder(ctx, id, input)),
+    confirmOrder: (id, actor) => op(actor, (ctx) => confirmOrder(ctx, id)),
+    cancelOrder: (id, reason, actor) => op(actor, (ctx) => cancelOrder(ctx, id, reason)),
+    createTrip: (input, actor, o) =>
+      create(actor, o?.idempotencyKey, (d, id) => d.trips.find((t) => t.id === id), (ctx) => createTrip(ctx, input)),
+    updateTripPlan: (id, input, actor) => op(actor, (ctx) => updateTripPlan(ctx, id, input)),
+    cancelTrip: (id, reason, actor) => op(actor, (ctx) => cancelTrip(ctx, id, reason)),
+    dispatchTrip: (id, input, actor) => op(actor, (ctx) => dispatchTrip(ctx, id, input)),
+    setVehicleStatus: (id, status, note, actor) => op(actor, (ctx) => setVehicleStatus(ctx, id, status, note)),
+    updateDriver: (id, input, actor) => op(actor, (ctx) => updateDriver(ctx, id, input)),
     performTripAction(tripId, action, actor) {
       return write((d) => applyTripAction(d, tripId, action, actor, new Date(), newId));
     },

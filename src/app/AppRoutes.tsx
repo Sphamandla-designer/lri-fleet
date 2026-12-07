@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import { ManagerShell } from '@/components/layout/ManagerShell';
 import { SignInScreen } from '@/features/auth/SignInScreen';
@@ -13,6 +14,22 @@ import { NotificationsScreen } from '@/features/manager/NotificationsScreen';
 import { PlannedSectionScreen } from '@/features/manager/PlannedSectionScreen';
 import { NotFoundScreen } from '@/features/system/NotFoundScreen';
 import { RedirectIfSignedIn, RequireRole, RootRedirect } from './guards';
+
+/** Operations screens load on first use, keeping the driver app and sign-in light. */
+const ClientFormScreen = lazy(() => import('@/features/clients/ClientFormScreen').then((m) => ({ default: m.ClientFormScreen })));
+const ClientScreen = lazy(() => import('@/features/clients/ClientScreen').then((m) => ({ default: m.ClientScreen })));
+const ClientsScreen = lazy(() => import('@/features/clients/ClientsScreen').then((m) => ({ default: m.ClientsScreen })));
+const DriverRecordScreen = lazy(() => import('@/features/fleet/DriverRecordScreen').then((m) => ({ default: m.DriverRecordScreen })));
+const DriversScreen = lazy(() => import('@/features/fleet/DriversScreen').then((m) => ({ default: m.DriversScreen })));
+const FleetScreen = lazy(() => import('@/features/fleet/FleetScreen').then((m) => ({ default: m.FleetScreen })));
+const VehicleScreen = lazy(() => import('@/features/fleet/VehicleScreen').then((m) => ({ default: m.VehicleScreen })));
+const OrderFormScreen = lazy(() => import('@/features/orders/OrderFormScreen').then((m) => ({ default: m.OrderFormScreen })));
+const OrderScreen = lazy(() => import('@/features/orders/OrderScreen').then((m) => ({ default: m.OrderScreen })));
+const OrdersScreen = lazy(() => import('@/features/orders/OrdersScreen').then((m) => ({ default: m.OrdersScreen })));
+const DispatchScreen = lazy(() => import('@/features/planning/DispatchScreen').then((m) => ({ default: m.DispatchScreen })));
+const ManagerTripScreen = lazy(() => import('@/features/planning/ManagerTripScreen').then((m) => ({ default: m.ManagerTripScreen })));
+const TripPlanScreen = lazy(() => import('@/features/planning/TripPlanScreen').then((m) => ({ default: m.TripPlanScreen })));
+const TripsScreen = lazy(() => import('@/features/planning/TripsScreen').then((m) => ({ default: m.TripsScreen })));
 
 export function AppRoutes() {
   return (
@@ -44,13 +61,25 @@ export function AppRoutes() {
         }
       >
         <Route index element={<DashboardScreen />} />
-        <Route path="orders" element={<PlannedSectionScreen key="orders" id="orders" />} />
-        <Route path="trips" element={<PlannedSectionScreen key="trips" id="trips" />} />
+        <Route path="orders" element={<OrdersScreen />} />
+        <Route path="orders/new" element={<OrderFormScreen key="new" />} />
+        <Route path="orders/:orderId" element={<OrderScreen />} />
+        <Route path="orders/:orderId/edit" element={<OrderFormScreen />} />
+        <Route path="trips" element={<TripsScreen />} />
+        <Route path="trips/new" element={<TripPlanScreen key="new" />} />
+        <Route path="trips/:tripId" element={<ManagerTripScreen />} />
+        <Route path="trips/:tripId/edit" element={<TripPlanScreen />} />
+        <Route path="trips/:tripId/dispatch" element={<DispatchScreen />} />
         <Route path="tracking" element={<PlannedSectionScreen key="tracking" id="tracking" />} />
-        <Route path="fleet" element={<PlannedSectionScreen key="fleet" id="fleet" />} />
+        <Route path="fleet" element={<FleetScreen />} />
+        <Route path="fleet/:vehicleId" element={<VehicleScreen />} />
         <Route path="more" element={<MoreScreen />} />
-        <Route path="more/drivers" element={<PlannedSectionScreen key="drivers" id="drivers" />} />
-        <Route path="more/clients" element={<PlannedSectionScreen key="clients" id="clients" />} />
+        <Route path="more/drivers" element={<DriversScreen />} />
+        <Route path="more/drivers/:driverId" element={<DriverRecordScreen />} />
+        <Route path="more/clients" element={<ClientsScreen />} />
+        <Route path="more/clients/new" element={<ClientFormScreen key="new" />} />
+        <Route path="more/clients/:clientId" element={<ClientScreen />} />
+        <Route path="more/clients/:clientId/edit" element={<ClientFormScreen />} />
         <Route path="more/deliveries" element={<PlannedSectionScreen key="deliveries" id="deliveries" />} />
         <Route path="more/reports" element={<PlannedSectionScreen key="reports" id="reports" />} />
         <Route path="more/notifications" element={<NotificationsScreen />} />

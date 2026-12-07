@@ -12,7 +12,7 @@ describe('driver app', () => {
     renderApp('/driver', { signedInAs: 'driver' });
     const current = await screen.findByRole('region', { name: /current trip/i });
     expect(within(current).getByText('TRP-1187')).toBeInTheDocument();
-    expect(within(current).getByRole('button', { name: 'Arrived at destination' })).toBeInTheDocument();
+    expect(within(current).getByRole('button', { name: 'Arrived at stop' })).toBeInTheDocument();
     const next = screen.getByRole('region', { name: /next trip/i });
     expect(within(next).getByText(/after completing TRP-1187/)).toBeInTheDocument();
     expect(within(next).queryByRole('button', { name: 'Start loading' })).not.toBeInTheDocument();
@@ -21,15 +21,19 @@ describe('driver app', () => {
 
   it('records arrival and validates delivery confirmation', async () => {
     const { user } = renderApp('/driver', { signedInAs: 'driver' });
-    let dialog = await openDialogFrom(user, /^arrived at destination$/i);
+    let dialog = await openDialogFrom(user, /^arrived at stop$/i);
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('Arrival recorded.')).toBeInTheDocument();
 
-    dialog = await openDialogFrom(user, /^complete delivery$/i);
-    await user.click(within(dialog).getByRole('button', { name: 'Complete delivery' }));
+    dialog = await openDialogFrom(user, /^record delivery$/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Save delivery' }));
+    expect(within(dialog).getByText(/choose what happened/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Delivered in full' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save delivery' }));
     expect(within(dialog).getByText(/enter the name of the person/i)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Received by'), 'Thandiwe Mkhize');
-    await user.click(within(dialog).getByRole('button', { name: 'Complete delivery' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save delivery' }));
+    expect(await screen.findByText('Delivery recorded. Trip complete.')).toBeInTheDocument();
 
     // The finished trip leaves "current"; the next trip can now start.
     const next = await screen.findByRole('region', { name: /next trip/i });
@@ -82,7 +86,21 @@ describe('driver app', () => {
     await user.click(screen.getByRole('link', { name: /TRP-1179/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'TRP-1179' })).toBeInTheDocument();
     expect(screen.getByText('M. Ferreira')).toBeInTheDocument();
-    expect(within(screen.getByRole('list', { name: 'Status history' })).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(screen.getByRole('list', { name: 'Status history' })).getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('records a failed stop with a reason', async () => {
+    const { user } = renderApp('/driver', { signedInAs: 'driver' });
+    let dialog = await openDialogFrom(user, /^arrived at stop$/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    dialog = await openDialogFrom(user, /^record delivery$/i);
+    await user.click(within(dialog).getByRole('radio', { name: 'Not delivered' }));
+    expect(within(dialog).queryByLabelText('Received by')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save delivery' }));
+    expect(within(dialog).getByText(/why the delivery could not be made/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Site closed' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save delivery' }));
+    expect(await screen.findByText('Delivery recorded. Trip complete.')).toBeInTheDocument();
   });
 
   it('does not show another driver’s trip', async () => {

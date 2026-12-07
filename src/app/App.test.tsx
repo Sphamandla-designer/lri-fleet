@@ -110,7 +110,8 @@ describe('manager navigation', () => {
     for (const label of ['Orders', 'Trips', 'Tracking', 'Fleet']) {
       await user.click(within(bottom).getByRole('link', { name: label }));
       expect(await screen.findByRole('heading', { level: 1, name: label })).toBeInTheDocument();
-      expect(screen.getByText(/planned — not yet built/i)).toBeInTheDocument();
+      if (label === 'Tracking') expect(screen.getByText(/planned — not yet built/i)).toBeInTheDocument();
+      else expect(screen.queryByText(/planned — not yet built/i)).not.toBeInTheDocument();
       expect(within(bottom).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
     }
     await user.click(within(bottom).getByRole('link', { name: 'More' }));

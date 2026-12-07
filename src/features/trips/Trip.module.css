@@ -12,7 +12,7 @@
   gap: var(--space-3);
 }
 
-.stop:first-child::after {
+.stop:not(:last-child)::after {
   content: '';
   position: absolute;
   left: 9px;
@@ -47,6 +47,27 @@
 .destination .stopMarker {
   background: var(--color-navy);
   color: var(--color-text-inverse);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.stopDone .stopMarker {
+  background: var(--color-success);
+}
+
+.stopFailed .stopMarker {
+  background: var(--color-critical);
+}
+
+.stopCancelled {
+  opacity: 0.6;
+}
+
+.stopHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .stopLabel {

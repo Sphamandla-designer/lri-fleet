@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Gauge, TriangleAlert } from 'lucide-react';
 import { Button, ChoiceGroup, Dialog, Notice, TextArea, TextField } from '@/components/ui';
-import { delayReasonLabel } from '@/domain/labels';
+import { delayReasonLabel, failedReasonLabel } from '@/domain/labels';
 import {
   canPerform,
+  currentStop,
   DELAY_MINUTE_OPTIONS,
   describeActionDone,
   NOTE_MAX_LENGTH,
@@ -11,13 +12,15 @@ import {
   primaryStep,
   type PrimaryStep,
   validateDelay,
-  validateDelivery,
+  validateStopDelivery,
+  type StopDeliveryInput,
   type TripAction,
 } from '@/domain/tripWorkflow';
-import type { DelayReason, Trip } from '@/domain/types';
+import type { DelayReason, DeliveryOutcome, FailedDeliveryReason, Trip } from '@/domain/types';
 import { formatClock } from '@/lib/format';
 import { ApiError, describeError } from '@/services/api/errors';
 import { useTripAction } from '@/services/queries';
+import { flash } from '@/state/flash';
 import { useSessionUser } from '@/state/useAuth';
 import styles from './Driver.module.css';
 
@@ -25,6 +28,12 @@ type OpenDialog = 'step' | 'delay' | 'progress' | null;
 
 const MINUTE_LABEL: Record<number, string> = { 15: '15 min', 30: '30 min', 60: '1 h', 90: '1 h 30', 120: '2 h', 180: '3 h or more' };
 const DELAY_CHOICES = (Object.keys(delayReasonLabel) as DelayReason[]).map((value) => ({ value, label: delayReasonLabel[value] }));
+const OUTCOME_CHOICES: { value: DeliveryOutcome; label: string }[] = [
+  { value: 'delivered', label: 'Delivered in full' },
+  { value: 'delivered_with_exceptions', label: 'Delivered with exceptions' },
+  { value: 'failed', label: 'Not delivered' },
+];
+const FAILED_CHOICES = (Object.keys(failedReasonLabel) as FailedDeliveryReason[]).map((value) => ({ value, label: failedReasonLabel[value] }));
 const MINUTE_CHOICES = DELAY_MINUTE_OPTIONS.map((value) => ({ value: value as number, label: MINUTE_LABEL[value]! }));
 
 /**
@@ -57,9 +66,11 @@ export function TripActions({ trip }: { trip: Trip }) {
   async function run(action: TripAction) {
     setDialogError(null);
     try {
-      await mutation.mutateAsync({ tripId: trip.id, action });
+      const updated = await mutation.mutateAsync({ tripId: trip.id, action });
       setOpen(null);
-      setDone(describeActionDone(action.type));
+      // A completed trip leaves this screen section, so confirm at page level.
+      if (updated.status === 'completed') flash.show(describeActionDone(action.type, updated));
+      else setDone(describeActionDone(action.type, updated));
     } catch (err) {
       // Connection problems: keep the form open so the driver can retry.
       if (err instanceof ApiError && err.retryable) {
@@ -174,12 +185,12 @@ function StepDialog({ step, open, trip, pending, error, onClose, onConfirm }: Di
         <DialogFooter
           pending={pending}
           onClose={onClose}
-          confirmLabel={step.type === 'complete' ? 'Complete delivery' : 'Confirm'}
+          confirmLabel={step.type === 'complete_stop' ? 'Save delivery' : step.type === 'accept' ? 'Accept trip' : 'Confirm'}
           formId={formId}
         />
       }
     >
-      {step.type === 'complete' ? (
+      {step.type === 'complete_stop' ? (
         <DeliveryForm formId={formId} trip={trip} error={error} onConfirm={onConfirm} />
       ) : (
         <form
@@ -193,7 +204,8 @@ function StepDialog({ step, open, trip, pending, error, onClose, onConfirm }: Di
         >
           <FormError error={error} />
           <p className={styles.muted}>
-            {trip.reference} · {trip.origin.city} → {trip.destination.city}
+            {trip.reference} · {trip.origin.city} → {trip.stops.at(-1)?.place.city}
+            {trip.stops.length > 1 ? ` · ${trip.stops.length} stops` : ''}
           </p>
         </form>
       )}
@@ -201,11 +213,25 @@ function StepDialog({ step, open, trip, pending, error, onClose, onConfirm }: Di
   );
 }
 
-function DeliveryForm({ formId, error, onConfirm }: FormProps) {
-  const [receivedBy, setReceivedBy] = useState('');
-  const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<ReturnType<typeof validateDelivery>>({});
+function DeliveryForm({ formId, trip, error, onConfirm }: FormProps) {
+  const stop = currentStop(trip);
+  const allocated = stop?.quantity ?? 0;
+  const [values, setValues] = useState<Partial<StopDeliveryInput>>({});
+  const [quantityText, setQuantityText] = useState('');
+  const [errors, setErrors] = useState<ReturnType<typeof validateStopDelivery>>({});
   const [attempted, setAttempted] = useState(false);
+
+  const build = (v: Partial<StopDeliveryInput>, qty: string): Partial<StopDeliveryInput> => ({
+    ...v,
+    quantityDelivered:
+      v.outcome === 'failed' ? 0 : v.outcome === 'delivered' ? allocated : qty.trim() === '' ? undefined : Number(qty),
+  });
+  const change = (next: Partial<StopDeliveryInput>, qty = quantityText) => {
+    const merged = { ...values, ...next };
+    setValues(merged);
+    if (attempted) setErrors(validateStopDelivery(build(merged, qty), allocated));
+  };
+
   return (
     <form
       id={formId}
@@ -214,36 +240,72 @@ function DeliveryForm({ formId, error, onConfirm }: FormProps) {
       onSubmit={(e) => {
         e.preventDefault();
         setAttempted(true);
-        const found = validateDelivery({ receivedBy, note });
+        const input = build(values, quantityText);
+        const found = validateStopDelivery(input, allocated);
         setErrors(found);
         if (Object.keys(found).length) return;
-        onConfirm({ type: 'complete', receivedBy, note });
+        onConfirm({ type: 'complete_stop', ...(input as StopDeliveryInput) });
       }}
     >
       <FormError error={error} />
-      <TextField
-        label="Received by"
-        hint="Full name of the person who signed for the cargo"
-        autoComplete="off"
-        value={receivedBy}
-        error={errors.receivedBy}
-        onChange={(e) => {
-          setReceivedBy(e.target.value);
-          if (attempted) setErrors(validateDelivery({ receivedBy: e.target.value, note }));
-        }}
+      {stop && (
+        <p className={styles.muted}>
+          Stop {stop.sequence} of {trip.stops.length} · {stop.place.name}, {stop.place.city} · {allocated} to deliver
+        </p>
+      )}
+      <ChoiceGroup
+        legend="Outcome"
+        name={`outcome-${trip.id}`}
+        options={OUTCOME_CHOICES}
+        value={values.outcome}
+        error={errors.outcome}
+        onChange={(outcome) => change({ outcome })}
       />
-      <TextArea
-        label="Delivery note (optional)"
-        hint="E.g. damaged packaging, short delivery"
-        maxLength={NOTE_MAX_LENGTH}
-        value={note}
-        error={errors.note}
-        onChange={(e) => {
-          setNote(e.target.value);
-          if (attempted) setErrors(validateDelivery({ receivedBy, note: e.target.value }));
-        }}
-      />
-      <Notice tone="neutral">Photo and signature proof of delivery are planned for a later stage.</Notice>
+      {values.outcome && values.outcome !== 'failed' && (
+        <TextField
+          label="Received by"
+          hint="Full name of the person who signed for the cargo"
+          autoComplete="off"
+          value={values.receivedBy ?? ''}
+          error={errors.receivedBy}
+          onChange={(e) => change({ receivedBy: e.target.value })}
+        />
+      )}
+      {values.outcome === 'delivered_with_exceptions' && (
+        <TextField
+          label="Quantity accepted"
+          hint={`Out of ${allocated}`}
+          inputMode="numeric"
+          value={quantityText}
+          error={errors.quantityDelivered}
+          onChange={(e) => {
+            setQuantityText(e.target.value);
+            change({}, e.target.value);
+          }}
+        />
+      )}
+      {values.outcome === 'failed' && (
+        <ChoiceGroup
+          legend="Why couldn’t it be delivered?"
+          name={`failed-${trip.id}`}
+          options={FAILED_CHOICES}
+          columns={2}
+          value={values.failureReason}
+          error={errors.failureReason}
+          onChange={(failureReason) => change({ failureReason })}
+        />
+      )}
+      {values.outcome && (
+        <TextArea
+          label={values.outcome === 'delivered' && !(values.failureReason === 'other') ? 'Delivery note (optional)' : 'What happened?'}
+          hint={values.outcome === 'delivered_with_exceptions' ? 'E.g. 2 pallets damaged, short by 1' : undefined}
+          maxLength={NOTE_MAX_LENGTH}
+          value={values.notes ?? ''}
+          error={errors.notes}
+          onChange={(e) => change({ notes: e.target.value })}
+        />
+      )}
+      <Notice tone="neutral">Photo and signature capture are planned. A placeholder is saved with this delivery.</Notice>
     </form>
   );
 }
@@ -341,7 +403,7 @@ function ProgressDialog({ open, trip, pending, error, onClose, onConfirm }: Dial
       open={open}
       onClose={onClose}
       title="Update progress"
-      description={`About how far along the route to ${trip.destination.city} are you?`}
+      description={`About how far along the route to ${currentStop(trip)?.place.city ?? 'the next stop'} are you?`}
       dismissible={!pending}
       footer={<DialogFooter pending={pending} onClose={onClose} confirmLabel="Send update" formId={formId} />}
     >

@@ -1,5 +1,5 @@
 import { createSampleDataset } from '@/data/sampleData';
-import { buildDashboardSummary, openAlerts, sortActiveTrips } from './selectors';
+import { buildDashboardSummary, openAlerts, sortActiveTrips, tripsForDriver } from './selectors';
 
 describe('dashboard selectors', () => {
   const data = createSampleDataset(new Date('2026-03-02T10:00:00Z'));
@@ -20,6 +20,16 @@ describe('dashboard selectors', () => {
       const vehicle = data.vehicles.find((v) => v.id === trip.vehicleId);
       expect(vehicle?.status).toBe('on_trip');
     }
+  });
+
+  it('hides planned and cancelled trips from drivers', () => {
+    const sipho = tripsForDriver(data.trips, 'dr-01');
+    expect(sipho.active.map((t) => t.reference)).toEqual(['TRP-1187']);
+    expect(sipho.upcoming.map((t) => t.reference)).toEqual(['TRP-1194']);
+    expect(tripsForDriver(data.trips, undefined).active).toEqual([]);
+    const all = [...data.trips.filter((t) => t.status === 'planned')];
+    expect(all.length).toBeGreaterThan(0);
+    for (const t of all) expect(t.driverId).toBeUndefined();
   });
 
   it('sorts delayed trips first', () => {
@@ -43,8 +53,9 @@ describe('dashboard selectors', () => {
   it('references only records that exist', () => {
     const ids = new Set([...data.vehicles, ...data.drivers, ...data.clients, ...data.orders, ...data.trips].map((r) => r.id));
     for (const t of data.trips) {
-      expect(ids.has(t.vehicleId) && ids.has(t.driverId)).toBe(true);
-      t.orderIds.forEach((o) => expect(ids.has(o)).toBe(true));
+      if (t.status === 'planned') expect(t.vehicleId ?? t.driverId).toBeUndefined();
+      else expect(ids.has(t.vehicleId!) && ids.has(t.driverId!)).toBe(true);
+      t.stops.forEach((s) => expect(ids.has(s.orderId)).toBe(true));
     }
     for (const o of data.orders) expect(ids.has(o.clientId)).toBe(true);
     for (const a of data.alerts) if (a.related) expect(ids.has(a.related.id)).toBe(true);

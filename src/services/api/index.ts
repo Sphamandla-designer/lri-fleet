@@ -21,4 +21,4 @@ export function resetMockData() {
 }
 
 export type { FleetApi } from './FleetApi';
-export { ApiError, describeError } from './errors';
+export { ApiError, describeError, fieldErrorsOf } from './errors';

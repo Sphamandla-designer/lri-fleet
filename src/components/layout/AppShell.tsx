@@ -1,5 +1,7 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { FlashNotice } from './FlashNotice';
+import { SkeletonList } from '../ui/Skeleton';
 import type { NavItem } from '@/app/navigation';
 import { cx } from '@/lib/cx';
 import { DemoBadge } from '../ui';
@@ -92,7 +94,10 @@ export function AppShell({ navItems, homePath, roleLabel, sideNav = false, narro
         </header>
 
         <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
-          <Outlet />
+          <FlashNotice />
+          <Suspense fallback={<SkeletonList rows={4} rowHeight={56} label="Loading" />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

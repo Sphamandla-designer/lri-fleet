@@ -1,6 +1,7 @@
 import { ChevronRight, Package, TriangleAlert } from 'lucide-react';
 import { ButtonLink, Card, Notice, ProgressBar, StatusChip } from '@/components/ui';
-import { delayReasonLabel, tripStatusMeta } from '@/domain/labels';
+import { delayReasonLabel, formatQuantity, tripStatusMeta } from '@/domain/labels';
+import { currentStop, stopCounts } from '@/domain/tripWorkflow';
 import type { Trip } from '@/domain/types';
 import { formatClock, formatNumber } from '@/lib/format';
 import { DRIVER_BASE } from '@/app/navigation';
@@ -23,12 +24,15 @@ interface TripSummaryCardProps {
 export function TripSummaryCard({ trip, view, now, heading, actionable, blockedReason }: TripSummaryCardProps) {
   const meta = tripStatusMeta[trip.status];
   const orders = view.ordersFor(trip);
-  const weight = orders.reduce((sum, o) => sum + o.weightKg, 0);
-  const client = orders[0] ? view.clientById.get(orders[0].clientId) : undefined;
+  const weights = trip.stops.filter((s) => s.status !== 'cancelled').map((s) => s.weightKg);
+  const weight = weights.every((w) => w !== undefined) ? weights.reduce<number>((a, w) => a + (w ?? 0), 0) : undefined;
+  const clients = [...new Set(orders.map((o) => view.clientById.get(o.clientId)?.name).filter(Boolean))];
+  const stop = currentStop(trip);
+  const counts = stopCounts(trip);
   const headingId = `trip-card-${trip.id}`;
   const moving = Boolean(trip.departedAt) && trip.status !== 'completed';
   const [timeLabel, timeValue] =
-    trip.status === 'planned'
+    trip.status === 'dispatched' || trip.status === 'accepted'
       ? ['Departs', trip.plannedDepartureAt]
       : trip.arrivedAt
         ? ['Arrived', trip.arrivedAt]
@@ -52,7 +56,15 @@ export function TripSummaryCard({ trip, view, now, heading, actionable, blockedR
         </div>
       </div>
 
-      <TripStops trip={trip} compact />
+      {trip.status === 'dispatched' && (
+        <div className={styles.section}>
+          <Notice tone="info" title="New trip assigned">
+            Your fleet manager dispatched this trip to you. Accept it to confirm you’ll take it.
+          </Notice>
+        </div>
+      )}
+
+      <TripStops trip={trip} compact orderById={view.orderById} />
 
       {trip.status === 'delayed' && trip.delay && (
         <div className={styles.section}>
@@ -66,7 +78,13 @@ export function TripSummaryCard({ trip, view, now, heading, actionable, blockedR
       {moving && (
         <div className={styles.progressLine}>
           <div className={styles.progressLabel}>
-            <span>{trip.status === 'delivering' ? 'At destination' : 'Progress (your estimate)'}</span>
+            <span>
+              {trip.status === 'delivering' && stop
+                ? `At stop ${stop.sequence} of ${counts.total}`
+                : counts.total > 1
+                  ? `${counts.done} of ${counts.total} stops done · progress (your estimate)`
+                  : 'Progress (your estimate)'}
+            </span>
             <span>{Math.round(trip.progress * 100)}%</span>
           </div>
           <ProgressBar
@@ -81,9 +99,17 @@ export function TripSummaryCard({ trip, view, now, heading, actionable, blockedR
         <div className={styles.cargo}>
           <Package size={18} aria-hidden="true" />
           <div>
-            <p className={styles.cargoTitle}>{orders.map((o) => o.cargoDescription).join('; ')}</p>
+            <p className={styles.cargoTitle}>
+              {orders
+                .map((o) => {
+                  const qty = trip.stops.filter((s) => s.orderId === o.id).reduce((a, s) => a + s.quantity, 0);
+                  return `${formatQuantity(qty, o.cargo.unit)} ${o.cargo.description.toLowerCase()}`;
+                })
+                .join('; ')}
+            </p>
             <p className={styles.muted}>
-              {formatNumber(weight)} kg{client ? ` · ${client.name}` : ''}
+              {weight !== undefined ? `${formatNumber(weight)} kg` : 'Weight not provided'}
+              {clients.length ? ` · ${clients.join(', ')}` : ''}
             </p>
           </div>
         </div>

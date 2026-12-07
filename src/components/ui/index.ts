@@ -14,3 +14,5 @@ export { KpiTile } from './KpiTile';
 export { ChoiceGroup, type Choice } from './ChoiceGroup';
 export { Dialog } from './Dialog';
 export { TextArea } from './TextArea';
+export { Select } from './Select';
+export { Checkbox } from './Checkbox';

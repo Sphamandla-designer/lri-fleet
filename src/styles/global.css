@@ -110,3 +110,10 @@ ol {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Tap-to-call links are used on the road: give them a full touch target. */
+a[href^='tel:'] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}

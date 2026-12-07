@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import { resetMockData } from '@/services/api';
+import { flash } from '@/state/flash';
 import { prototypeSettings } from '@/state/prototypeSettings';
 
 // jsdom does not implement modal dialogs yet.
@@ -23,4 +24,7 @@ beforeEach(() => {
   resetMockData();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  flash.clear();
+});
