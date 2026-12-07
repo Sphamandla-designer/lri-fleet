@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Ban, Building2, Check, CircleAlert, CircleCheck, CircleX, ClipboardCheck, ClipboardPen, ClipboardPlus, Gauge, History, Inbox, MapPinCheck, PackageCheck, PackageOpen, Play, Route as RouteIcon, Send, ThumbsUp, UserPen, Wrench } from 'lucide-react';
+import { Ban, Building2, Check, CircleAlert, CircleCheck, CircleX, ClipboardCheck, ClipboardPen, ClipboardPlus, Gauge, History, Inbox, MapPinCheck, PackageCheck, PackageOpen, Play, Route as RouteIcon, Send, ThumbsUp, UserPen, Wrench, FilePen, FileCheck, FileX, PackageMinus, RouteOff, Truck, UserCheck, TriangleAlert, IdCard, ShieldCheck } from 'lucide-react';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { Card, CardHeader, EmptyState, RelativeTime, SkeletonList } from '@/components/ui';
 import type { ActivityType } from '@/domain/types';
@@ -33,6 +33,16 @@ const ICON: Record<ActivityType, LucideIcon> = {
   trip_completed: PackageCheck,
   vehicle_status_changed: Wrench,
   alert_acknowledged: Check,
+  order_amendment_requested: FilePen,
+  order_amendment_approved: FileCheck,
+  order_amendment_rejected: FileX,
+  order_closed_short: PackageMinus,
+  trip_replan_required: RouteOff,
+  vehicle_assigned: Truck,
+  driver_assigned: UserCheck,
+  delivery_exception: TriangleAlert,
+  driver_licence_updated: IdCard,
+  compliance_rules_updated: ShieldCheck,
 };
 
 const ROLE_LABEL = { manager: 'Manager', driver: 'Driver', client: 'Client', system: 'System' } as const;

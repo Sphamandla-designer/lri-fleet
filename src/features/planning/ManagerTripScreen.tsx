@@ -121,6 +121,12 @@ function TripDetail({ data, trip: t, back }: { data: OpsData; trip: Trip; back: 
       />
       <div className={styles.twoCol}>
         <div className={styles.stack}>
+          {t.replanRequired && (
+            <Notice tone="critical" title="Re-plan required">
+              Amendment {t.replanRequired.amendmentReference} was approved: {t.replanRequired.reason} Review the stops, quantities and times, then save the plan
+              again. Dispatch is blocked until you do.
+            </Notice>
+          )}
           {t.status === 'planned' && (
             <Notice tone="warning" title="Not dispatched">
               No vehicle or driver yet. Drivers don’t see planned trips until you dispatch them.

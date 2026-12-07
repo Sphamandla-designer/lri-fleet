@@ -6,9 +6,9 @@ import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ButtonLink, Card, EmptyState, SkeletonList, StatusChip, TextField } from '@/components/ui';
 import { formatQuantity, orderStatusMeta } from '@/domain/labels';
-import { orderFulfilment } from '@/domain/orders';
+import { CLOSED_STATUSES, orderFulfilment, orderIssues } from '@/domain/orders';
 import { needsPlanning } from './orderUtils';
-import type { TransportOrder, Trip } from '@/domain/types';
+import type { OrderAmendment, TransportOrder, Trip } from '@/domain/types';
 import { formatDateTime } from '@/lib/format';
 import { FilterTabs, RecordRow } from '../ops/components';
 import { matches } from '../ops/formUtils';
@@ -23,17 +23,18 @@ const LABEL: Record<Filter, string> = {
   to_plan: 'Needs planning',
   active: 'Scheduled & under way',
   drafts: 'Drafts',
-  delivered: 'Delivered',
+  delivered: 'Delivered & closed',
   cancelled: 'Cancelled',
   all: 'All',
 };
 
-function inFilter(f: Filter, o: TransportOrder, trips: readonly Trip[]) {
+function inFilter(f: Filter, o: TransportOrder, trips: readonly Trip[], amendments: readonly OrderAmendment[]) {
   switch (f) {
     case 'open':
-      return o.status !== 'delivered' && o.status !== 'cancelled';
+      return !CLOSED_STATUSES.includes(o.status);
     case 'review':
-      return o.status === 'submitted';
+      // Client requests and requested amendments both wait for a manager.
+      return o.status === 'submitted' || amendments.some((a) => a.orderId === o.id && a.status === 'pending');
     case 'to_plan':
       return needsPlanning(o, trips);
     case 'active':
@@ -41,8 +42,9 @@ function inFilter(f: Filter, o: TransportOrder, trips: readonly Trip[]) {
     case 'drafts':
       return o.status === 'draft';
     case 'delivered':
+      return o.status === 'delivered' || o.status === 'closed_short';
     case 'cancelled':
-      return o.status === f;
+      return o.status === 'cancelled';
     case 'all':
       return true;
   }
@@ -88,7 +90,7 @@ export function OrdersScreen() {
       >
         {(d) => {
           const shown = d.orders
-            .filter((o) => inFilter(filter, o, d.trips))
+            .filter((o) => inFilter(filter, o, d.trips, d.amendments))
             .filter((o) =>
               matches(query, o.reference, o.clientReference, d.clientById.get(o.clientId)?.name, o.cargo.description, o.collection.place.city, o.delivery.place.city),
             )
@@ -111,7 +113,7 @@ export function OrdersScreen() {
                 label="Filter orders"
                 value={filter}
                 onChange={(f) => setParams(f === 'open' ? {} : { status: f }, { replace: true })}
-                tabs={FILTERS.map((f) => ({ value: f, label: LABEL[f], count: d.orders.filter((o) => inFilter(f, o, d.trips)).length }))}
+                tabs={FILTERS.map((f) => ({ value: f, label: LABEL[f], count: d.orders.filter((o) => inFilter(f, o, d.trips, d.amendments)).length }))}
               />
               <Card padded={false}>
                 {shown.length === 0 ? (
@@ -122,6 +124,7 @@ export function OrdersScreen() {
                       const meta = orderStatusMeta[o.status];
                       const f = orderFulfilment(o, d.trips);
                       const plan = needsPlanning(o, d.trips);
+                      const missing = o.status === 'draft' ? Object.keys(orderIssues(o, d, new Date())).length : 0;
                       return (
                         <li key={o.id}>
                           <RecordRow
@@ -132,10 +135,12 @@ export function OrdersScreen() {
                                 <StatusChip tone={meta.tone}>{meta.label}</StatusChip>
                                 {o.priority === 'urgent' && <StatusChip tone="critical">Urgent</StatusChip>}
                                 {plan && o.status !== 'confirmed' && <StatusChip tone="warning">{formatQuantity(f.unplanned, o.cargo.unit)} to plan</StatusChip>}
+                                {o.status === 'draft' && missing > 0 && <StatusChip tone="warning">{missing} to complete</StatusChip>}
+                                {d.amendments.some((a) => a.orderId === o.id && a.status === 'pending') && <StatusChip tone="warning">Amendment to review</StatusChip>}
                               </>
                             }
-                            main={`${d.clientById.get(o.clientId)?.name ?? 'Unknown client'} · ${o.collection.place.city} → ${o.delivery.place.city}`}
-                            meta={`${formatQuantity(o.cargo.quantity, o.cargo.unit)} ${o.cargo.description.toLowerCase()} · collect ${formatDateTime(o.collectionDate)}${f.delivered ? ` · ${f.delivered} delivered` : ''}`}
+                            main={`${d.clientById.get(o.clientId)?.name ?? 'Unknown client'} · ${o.collection.place.city || '—'} → ${o.delivery.place.city || '—'}`}
+                            meta={`${o.cargo.quantity > 0 ? formatQuantity(o.cargo.quantity, o.cargo.unit) : 'Quantity not set'} ${o.cargo.description.toLowerCase()} · collect ${formatDateTime(o.collectionDate)}${f.delivered ? ` · ${f.delivered} delivered` : ''}`}
                           />
                         </li>
                       );

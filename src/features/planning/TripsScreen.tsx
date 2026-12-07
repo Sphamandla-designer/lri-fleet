@@ -110,6 +110,7 @@ export function TripsScreen() {
                               <>
                                 <span className={styles.rowTitle}>{t.reference}</span>
                                 <StatusChip tone={meta.tone}>{meta.label}</StatusChip>
+                                {t.replanRequired && <StatusChip tone="critical">Re-plan required</StatusChip>}
                                 {t.status === 'planned' && <StatusChip tone="warning">Needs vehicle & driver</StatusChip>}
                               </>
                             }

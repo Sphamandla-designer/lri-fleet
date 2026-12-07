@@ -19,8 +19,10 @@ export function formatClock(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   return d.toDateString() === now.toDateString() ? timeFmt.format(d) : dateTimeFmt.format(d);
 }
-export const formatDateTime = (iso: string | Date) => dateTimeFmt.format(new Date(iso));
-export const formatDate = (iso: string | Date) => dateFmt.format(new Date(iso));
+const valid = (d: Date) => !Number.isNaN(d.getTime());
+/** Draft orders may have no date yet: invalid or empty dates read "Not set". */
+export const formatDateTime = (iso: string | Date) => (valid(new Date(iso)) ? dateTimeFmt.format(new Date(iso)) : 'Not set');
+export const formatDate = (iso: string | Date) => (valid(new Date(iso)) ? dateFmt.format(new Date(iso)) : 'Not set');
 export const formatLongDate = (d: Date) => longDateFmt.format(d);
 export const formatNumber = (n: number) => numberFmt.format(n);
 

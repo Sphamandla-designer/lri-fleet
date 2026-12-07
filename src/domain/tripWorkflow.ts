@@ -427,6 +427,11 @@ export function applyTripAction(
           related: order ? { kind: 'order', id: order.id } : ref,
         });
         logActivity(ctx, 'stop_failed', `${trip.reference} delivery failed at ${stop.place.name} (${orderRef})`, ref);
+        logActivity(ctx, 'delivery_exception', `Delivery exception on ${orderRef}: not delivered (${trip.reference})`, order ? { kind: 'order', id: order.id } : ref, [
+          `Reason: ${failedReasonLabel[action.failureReason!]}`,
+          `Quantity not delivered: ${stop.quantity}`,
+          ...(notes ? [`Driver note: ${notes}`] : []),
+        ]);
       } else {
         if (quantityDelivered < stop.quantity) {
           raiseAlert(ctx, {
@@ -443,6 +448,13 @@ export function applyTripAction(
           `${trip.reference} delivered at ${stop.place.name} (${orderRef}) — received by ${stop.delivery.receivedBy}${action.outcome === 'delivered_with_exceptions' ? ', with exceptions' : ''}`,
           ref,
         );
+        if (action.outcome === 'delivered_with_exceptions') {
+          logActivity(ctx, 'delivery_exception', `Delivery exception on ${orderRef}: ${quantityDelivered} of ${stop.quantity} accepted (${trip.reference})`, order ? { kind: 'order', id: order.id } : ref, [
+            `Received by ${stop.delivery.receivedBy}`,
+            `Short by ${stop.quantity - quantityDelivered}`,
+            ...(notes ? [`Driver note: ${notes}`] : []),
+          ]);
+        }
       }
 
       const remaining = trip.stops.some((s) => s.status === 'pending');

@@ -2,8 +2,10 @@ import { createSampleDataset, type FleetDataset } from '@/data/sampleData';
 import { createClient, updateClient } from '@/domain/clients';
 import { dispatchTrip } from '@/domain/dispatch';
 import { DomainError, type DomainErrorCode } from '@/domain/errors';
-import { setVehicleStatus, updateDriver } from '@/domain/fleet';
-import { cancelOrder, confirmOrder, createOrder, updateOrder } from '@/domain/orders';
+import { approveAmendment, rejectAmendment, requestAmendment } from '@/domain/amendments';
+import { DEFAULT_COMPLIANCE, updateCompliance } from '@/domain/compliance';
+import { setVehicleStatus, updateDriver, updateDriverLicence } from '@/domain/fleet';
+import { cancelOrder, closeOrderShort, confirmOrder, createOrder, updateOrder } from '@/domain/orders';
 import { cancelTrip, createTrip, updateTripPlan } from '@/domain/planning';
 import type { Actor, OpContext } from '@/domain/records';
 import { applyTripAction } from '@/domain/tripWorkflow';
@@ -20,10 +22,12 @@ const EMPTY: FleetDataset = {
   trips: [],
   alerts: [],
   activity: [],
+  amendments: [],
+  compliance: DEFAULT_COMPLIANCE,
 };
 
-/** v3: Stage 3 schema (clients, multi-stop trips). Older saved data is ignored. */
-const STORAGE_KEY = 'lri-fleet:mock-db:v3';
+/** v4: Stage 3 refinement (amendments, compliance settings). Older saved data is ignored. */
+const STORAGE_KEY = 'lri-fleet:mock-db:v4';
 /** Sample timestamps are relative to "now"; reseed stale demo data. */
 const MAX_AGE_MS = 12 * 3_600_000;
 
@@ -63,7 +67,7 @@ function readStored(): StoredDb | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDb;
-    if (!parsed?.data?.trips || !parsed.data.clientUsers || Date.now() - parsed.seededAt > MAX_AGE_MS) return null;
+    if (!parsed?.data?.trips || !parsed.data.amendments || !parsed.data.compliance || Date.now() - parsed.seededAt > MAX_AGE_MS) return null;
     return parsed;
   } catch {
     return null;
@@ -192,6 +196,8 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
     listOrders: () => respond((d) => d.orders),
     listTrips: () => respond((d) => d.trips),
     listAlerts: () => respond((d) => d.alerts),
+    listAmendments: () => respond((d) => d.amendments),
+    getCompliance: () => respond((d) => d.compliance),
     listActivity: ({ limit } = {}) =>
       respond((d) =>
         [...d.activity]
@@ -224,7 +230,13 @@ export function createMockFleetApi({ seed, persist = false }: MockOptions = {}):
     updateClient: (id, input, actor) => op(actor, (ctx) => updateClient(ctx, id, input)),
     createOrder: (input, mode, actor, o) =>
       create(actor, o?.idempotencyKey, (d, id) => d.orders.find((x) => x.id === id), (ctx) => createOrder(ctx, input, mode)),
-    updateOrder: (id, input, actor) => op(actor, (ctx) => updateOrder(ctx, id, input)),
+    updateOrder: (id, input, actor, o) => op(actor, (ctx) => updateOrder(ctx, id, input, o)),
+    closeOrderShort: (id, input, actor) => op(actor, (ctx) => closeOrderShort(ctx, id, input)),
+    requestAmendment: (orderId, input, reason, actor) => op(actor, (ctx) => requestAmendment(ctx, orderId, input, reason)),
+    approveAmendment: (id, note, actor) => op(actor, (ctx) => approveAmendment(ctx, id, note)),
+    rejectAmendment: (id, reason, actor) => op(actor, (ctx) => rejectAmendment(ctx, id, reason)),
+    updateDriverLicence: (id, input, actor) => op(actor, (ctx) => updateDriverLicence(ctx, id, input)),
+    updateCompliance: (input, actor) => op(actor, (ctx) => updateCompliance(ctx, input)),
     confirmOrder: (id, actor) => op(actor, (ctx) => confirmOrder(ctx, id)),
     cancelOrder: (id, reason, actor) => op(actor, (ctx) => cancelOrder(ctx, id, reason)),
     createTrip: (input, actor, o) =>

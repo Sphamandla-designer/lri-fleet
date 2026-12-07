@@ -119,13 +119,16 @@ describe('transport orders', () => {
     expect(errorOf(() => cancelOrder(ctx(), 'or-01', 'Client changed plans')).code).toBe('not_allowed');
   });
 
-  it('locks addresses and protects planned quantity once trips exist', () => {
+  it('refuses direct edits to critical fields once trips exist, but allows notes', () => {
     const { ctx, order } = setup();
     const o = order('or-07');
     const input: OrderInput = { ...o, cargo: { ...o.cargo, quantity: 30 } };
-    expect(errorOf(() => updateOrder(ctx(), o.id, input)).fieldErrors?.['cargo.quantity']).toMatch(/40 reels/);
+    expect(errorOf(() => updateOrder(ctx(), o.id, input)).message).toMatch(/amendment/);
     const moved = { ...o, delivery: { ...o.delivery, place: { ...o.delivery.place, name: 'Elsewhere' } } };
-    expect(errorOf(() => updateOrder(ctx(), o.id, moved)).fieldErrors?.['delivery.place.name']).toMatch(/locked/);
+    expect(errorOf(() => updateOrder(ctx(), o.id, moved)).message).toMatch(/delivery address.*amendment/i);
+    updateOrder(ctx(), o.id, { ...o, internalNotes: 'Call ahead' });
+    expect(order('or-07').internalNotes).toBe('Call ahead');
+    expect(order('or-07').history.at(-1)?.changes?.[0]).toMatchObject({ label: 'Internal notes', to: 'Call ahead' });
   });
 });
 
@@ -194,7 +197,7 @@ describe('assignment eligibility', () => {
     const { records, trip } = setup();
     const t = trip('tr-12');
     expect(checkAssignment(records, t, 'vh-13', 'dr-14', now).driver.blockers.join()).toMatch(/on leave/i);
-    expect(checkAssignment(records, t, 'vh-13', 'dr-09', now).driver.blockers.join()).toMatch(/doesn’t cover a truck tractor/i);
+    expect(checkAssignment(records, t, 'vh-13', 'dr-09', now).driver.blockers.join()).toMatch(/isn’t allowed for a truck tractor/i);
     expect(checkAssignment(records, t, 'vh-13', 'dr-13', now).driver.blockers.join()).toMatch(/PrDP/);
     expect(checkAssignment(records, t, 'vh-13', 'dr-07', now).driver.blockers.join()).toMatch(/TRP-1193/);
   });

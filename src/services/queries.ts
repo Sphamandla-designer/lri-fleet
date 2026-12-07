@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ClientInput } from '@/domain/clients';
 import type { DispatchInput } from '@/domain/dispatch';
-import type { DriverUpdateInput, ManagedVehicleStatus } from '@/domain/fleet';
+import type { ComplianceSettings } from '@/domain/compliance';
+import type { DriverLicenceInput, DriverUpdateInput, ManagedVehicleStatus } from '@/domain/fleet';
 import type { OrderInput } from '@/domain/orders';
 import type { TripPlanInput } from '@/domain/planning';
 import type { Actor, TripAction } from '@/domain/tripWorkflow';
-import type { SessionUser } from '@/domain/types';
+import type { SessionUser, ShortClosureReason } from '@/domain/types';
 import { fleetApi } from './api';
 
 /**
@@ -21,6 +22,8 @@ export const queryKeys = {
   orders: () => [...queryKeys.all, 'orders'] as const,
   trips: () => [...queryKeys.all, 'trips'] as const,
   alerts: () => [...queryKeys.all, 'alerts'] as const,
+  amendments: () => [...queryKeys.all, 'amendments'] as const,
+  compliance: () => [...queryKeys.all, 'compliance'] as const,
   activity: (limit?: number) => [...queryKeys.all, 'activity', { limit }] as const,
 };
 
@@ -30,6 +33,8 @@ export const useClients = () => useQuery({ queryKey: queryKeys.clients(), queryF
 export const useClientUsers = () => useQuery({ queryKey: queryKeys.clientUsers(), queryFn: fleetApi.listClientUsers });
 export const useOrders = () => useQuery({ queryKey: queryKeys.orders(), queryFn: fleetApi.listOrders });
 export const useTrips = () => useQuery({ queryKey: queryKeys.trips(), queryFn: fleetApi.listTrips });
+export const useAmendments = () => useQuery({ queryKey: queryKeys.amendments(), queryFn: fleetApi.listAmendments });
+export const useCompliance = () => useQuery({ queryKey: queryKeys.compliance(), queryFn: fleetApi.getCompliance });
 export const useAlerts = () => useQuery({ queryKey: queryKeys.alerts(), queryFn: fleetApi.listAlerts });
 export const useActivity = (limit?: number) =>
   useQuery({ queryKey: queryKeys.activity(limit), queryFn: () => fleetApi.listActivity({ limit }) });
@@ -76,7 +81,18 @@ export const useCreateOrder = (actor: Actor) =>
     fleetApi.createOrder(input, mode, actor, { idempotencyKey: key }),
   );
 export const useUpdateOrder = (actor: Actor) =>
-  useFleetMutation(({ id, input }: { id: string; input: OrderInput }) => fleetApi.updateOrder(id, input, actor));
+  useFleetMutation(({ id, input, confirm }: { id: string; input: OrderInput; confirm?: boolean }) => fleetApi.updateOrder(id, input, actor, { confirm }));
+export const useCloseOrderShort = (actor: Actor) =>
+  useFleetMutation(({ id, reason, notes }: { id: string; reason: ShortClosureReason; notes?: string }) => fleetApi.closeOrderShort(id, { reason, notes }, actor));
+export const useRequestAmendment = (actor: Actor) =>
+  useFleetMutation(({ orderId, input, reason }: { orderId: string; input: OrderInput; reason: string }) => fleetApi.requestAmendment(orderId, input, reason, actor));
+export const useApproveAmendment = (actor: Actor) =>
+  useFleetMutation(({ id, note }: { id: string; note?: string }) => fleetApi.approveAmendment(id, note, actor));
+export const useRejectAmendment = (actor: Actor) =>
+  useFleetMutation(({ id, reason }: { id: string; reason: string }) => fleetApi.rejectAmendment(id, reason, actor));
+export const useUpdateDriverLicence = (actor: Actor) =>
+  useFleetMutation(({ id, input }: { id: string; input: DriverLicenceInput }) => fleetApi.updateDriverLicence(id, input, actor));
+export const useUpdateCompliance = (actor: Actor) => useFleetMutation((input: ComplianceSettings) => fleetApi.updateCompliance(input, actor));
 export const useConfirmOrder = (actor: Actor) => useFleetMutation((id: string) => fleetApi.confirmOrder(id, actor));
 export const useCancelOrder = (actor: Actor) =>
   useFleetMutation(({ id, reason }: { id: string; reason: string }) => fleetApi.cancelOrder(id, reason, actor));

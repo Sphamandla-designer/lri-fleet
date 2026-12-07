@@ -1,11 +1,11 @@
 import { SearchX } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { paths } from '@/app/paths';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, ButtonLink, Card, CardHeader, Checkbox, EmptyState, Notice, SkeletonList, StatusChip } from '@/components/ui';
-import { checkAssignment } from '@/domain/dispatch';
+import { checkAssignment, tripBlockers } from '@/domain/dispatch';
 import { driverEligibility, vehicleEligibility, type Eligibility } from '@/domain/eligibility';
 import { driverStatusMeta, licenceCodeLabel, vehicleStatusMeta, vehicleTypeLabel } from '@/domain/labels';
 import type { Trip } from '@/domain/types';
@@ -107,6 +107,7 @@ function DispatchFlow({ data, trip }: { data: OpsData; trip: Trip }) {
         a.d.lastName.localeCompare(b.d.lastName),
     );
   const check = vehicleId && driverId ? checkAssignment(data, trip, vehicleId, driverId, now) : undefined;
+  const tripCheck = tripBlockers(data, trip);
   const eligibleVehicles = vehicles.filter((x) => x.e.eligible).length;
   const eligibleDrivers = drivers.filter((x) => x.e.eligible).length;
 
@@ -162,6 +163,21 @@ function DispatchFlow({ data, trip }: { data: OpsData; trip: Trip }) {
         ))}
       </ol>
 
+      {tripCheck.blockers.length > 0 && (
+        <Notice tone="critical" role="alert" title="This trip can’t be dispatched yet">
+          <ul className={styles.reasons}>
+            {tripCheck.blockers.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+          <p style={{ marginTop: 8 }}>
+            <Link className={styles.tapLink} to={paths.tripEdit(trip.id)}>
+              Edit the plan
+            </Link>
+          </p>
+        </Notice>
+      )}
+
       <div className={styles.twoCol}>
         <Card as="section" aria-labelledby="dispatch-step">
           <h2 id="dispatch-step" ref={headingRef} tabIndex={-1} className={styles.sectionTitle} style={{ marginBottom: 12 }}>
@@ -208,6 +224,14 @@ function DispatchFlow({ data, trip }: { data: OpsData; trip: Trip }) {
               <p className={styles.muted} style={{ marginBottom: 12 }}>
                 Licence requirements are checked for {vehicle.fleetNumber} ({vehicleTypeLabel[vehicle.type].toLowerCase()}). {eligibleDrivers} of {drivers.length} drivers are eligible.
               </p>
+              {!data.compliance.confirmedByLri && (
+                <p className={styles.muted} style={{ marginBottom: 12 }}>
+                  Licence rules are unconfirmed defaults pending LRI confirmation.{' '}
+                  <Link className={styles.tapLink} to={paths.compliance}>
+                    View compliance rules
+                  </Link>
+                </p>
+              )}
               <div className={styles.options} role="radiogroup" aria-label="Drivers">
                 {drivers.map(({ d, e }) => (
                   <label key={d.id} className={styles.option}>
@@ -241,7 +265,7 @@ function DispatchFlow({ data, trip }: { data: OpsData; trip: Trip }) {
               />
               {!check.canDispatch && (
                 <Notice tone="critical" role="alert" title="Conflict found">
-                  Something changed since you chose. {[...check.vehicle.blockers, ...check.driver.blockers].join(' ')} Go back and choose again.
+                  {check.trip.blockers.length ? check.trip.blockers.join(' ') : `Something changed since you chose. ${[...check.vehicle.blockers, ...check.driver.blockers].join(' ')} Go back and choose again.`}
                 </Notice>
               )}
               {check.canDispatch && check.warnings.length === 0 && <Notice tone="success">No conflicts or missing information found.</Notice>}

@@ -67,7 +67,7 @@ export function FleetScreen() {
                   <ul className={styles.list} aria-label="Vehicles">
                     {shown.map((v) => {
                       const meta = vehicleStatusMeta[v.status];
-                      const disc = expiryStatus(v.licenceDiscExpiry, now);
+                      const disc = expiryStatus(v.licenceDiscExpiry, now, d.compliance.discWarningDays);
                       const trip = d.trips.find((t) => t.vehicleId === v.id && ['loading', 'in_transit', 'delayed', 'delivering'].includes(t.status));
                       return (
                         <li key={v.id}>

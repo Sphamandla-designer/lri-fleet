@@ -13,7 +13,7 @@
 import { DomainError } from './errors';
 import { orderFulfilment, tripsCarryingOrder, validateOrderInput, type OrderInput } from './orders';
 import { nextReference, type FleetRecords, type OpContext } from './records';
-import type { ClientUserRole, DeliveryOutcome, EvidenceRef, OrderStatus, StopStatus, TransportOrder, Trip } from './types';
+import type { CargoUnit, ClientUserRole, DeliveryOutcome, EvidenceRef, OrderStatus, StopStatus, TransportOrder, Trip } from './types';
 
 export type Principal =
   | { kind: 'manager' }
@@ -115,6 +115,7 @@ export function submitClientRequest(ctx: OpContext, principal: Principal, input:
   const at = ctx.now.toISOString();
   const order: TransportOrder = {
     ...scoped,
+    cargo: { ...scoped.cargo, quantity: scoped.cargo.quantity!, unit: scoped.cargo.unit as CargoUnit },
     id: ctx.newId('or'),
     reference: nextReference(ctx.records.orders.map((o) => o.reference), 'TO-', 24001),
     source: 'client_portal',

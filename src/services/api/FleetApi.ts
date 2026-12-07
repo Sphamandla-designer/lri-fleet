@@ -1,6 +1,7 @@
 import type { ClientInput } from '@/domain/clients';
 import type { DispatchInput } from '@/domain/dispatch';
-import type { DriverUpdateInput, ManagedVehicleStatus } from '@/domain/fleet';
+import type { ComplianceSettings } from '@/domain/compliance';
+import type { DriverLicenceInput, DriverUpdateInput, ManagedVehicleStatus } from '@/domain/fleet';
 import type { OrderInput } from '@/domain/orders';
 import type { TripPlanInput } from '@/domain/planning';
 import type { Actor } from '@/domain/records';
@@ -11,7 +12,9 @@ import type {
   ClientUser,
   Driver,
   OperationalAlert,
+  OrderAmendment,
   SessionUser,
+  ShortClosureReason,
   Trip,
   TransportOrder,
   Vehicle,
@@ -41,6 +44,9 @@ export interface FleetApi {
   listOrders(): Promise<TransportOrder[]>;
   listTrips(): Promise<Trip[]>;
   listAlerts(): Promise<OperationalAlert[]>;
+  listAmendments(): Promise<OrderAmendment[]>;
+  /** Licence / vehicle compatibility and expiry thresholds (unconfirmed defaults until LRI confirms). */
+  getCompliance(): Promise<ComplianceSettings>;
   listActivity(options?: { limit?: number }): Promise<ActivityEvent[]>;
   acknowledgeAlert(alertId: string, by: Pick<SessionUser, 'displayName' | 'role'>): Promise<OperationalAlert>;
 
@@ -48,7 +54,13 @@ export interface FleetApi {
   createClient(input: ClientInput, actor: Actor, options?: CreateOptions): Promise<Client>;
   updateClient(clientId: string, input: ClientInput, actor: Actor): Promise<Client>;
   createOrder(input: OrderInput, mode: 'draft' | 'confirm', actor: Actor, options?: CreateOptions): Promise<TransportOrder>;
-  updateOrder(orderId: string, input: OrderInput, actor: Actor): Promise<TransportOrder>;
+  /** Direct edit. `confirm` saves a draft and confirms it in one step. Critical fields of orders with trips are refused: use requestAmendment. */
+  updateOrder(orderId: string, input: OrderInput, actor: Actor, options?: { confirm?: boolean }): Promise<TransportOrder>;
+  /** Manager-authorised closure of an order that will not be delivered in full. */
+  closeOrderShort(orderId: string, input: { reason: ShortClosureReason; notes?: string }, actor: Actor): Promise<TransportOrder>;
+  requestAmendment(orderId: string, input: OrderInput, reason: string, actor: Actor): Promise<OrderAmendment>;
+  approveAmendment(amendmentId: string, note: string | undefined, actor: Actor): Promise<OrderAmendment>;
+  rejectAmendment(amendmentId: string, reason: string, actor: Actor): Promise<OrderAmendment>;
   confirmOrder(orderId: string, actor: Actor): Promise<TransportOrder>;
   cancelOrder(orderId: string, reason: string, actor: Actor): Promise<TransportOrder>;
   createTrip(input: TripPlanInput, actor: Actor, options?: CreateOptions): Promise<Trip>;
@@ -57,6 +69,8 @@ export interface FleetApi {
   dispatchTrip(tripId: string, input: DispatchInput, actor: Actor): Promise<Trip>;
   setVehicleStatus(vehicleId: string, status: ManagedVehicleStatus, note: string | undefined, actor: Actor): Promise<Vehicle>;
   updateDriver(driverId: string, input: DriverUpdateInput, actor: Actor): Promise<Driver>;
+  updateDriverLicence(driverId: string, input: DriverLicenceInput, actor: Actor): Promise<Driver>;
+  updateCompliance(input: ComplianceSettings, actor: Actor): Promise<ComplianceSettings>;
 
   /** Driver workflow step. The server validates permission and the transition. */
   performTripAction(tripId: string, action: TripAction, actor: Actor): Promise<Trip>;

@@ -116,6 +116,30 @@ export interface Driver {
   status: DriverStatus;
   /** Default vehicle for this driver (not a trip assignment). */
   assignedVehicleId?: string;
+  /** PrDP number, where recorded. */
+  pdpNumber?: string;
+  /** PrDP categories held (G goods, P passengers, D dangerous goods). Stored, not used for eligibility. */
+  pdpCategories?: PrdpCategory[];
+  /** Licence and PrDP changes, oldest first. Previous values are kept here. */
+  changeHistory?: RecordChange[];
+}
+
+export type PrdpCategory = 'G' | 'P' | 'D';
+
+/** One field's previous and new value, formatted for people. */
+export interface FieldChange {
+  field: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+/** A change to a record, with who made it and why. */
+export interface RecordChange {
+  at: ISODateString;
+  by: ActorRef;
+  changes: FieldChange[];
+  note?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -168,8 +192,10 @@ export interface ClientUser {
 
 /**
  * draft → submitted → confirmed → scheduled → in_progress → partially_fulfilled → delivered
+ *                                                     partially_fulfilled → closed_short (manager-authorised)
  *                                                                 ↘ cancelled (from any open state)
- * Statuses from "scheduled" onward are derived from trips and deliveries.
+ * Statuses from "scheduled" to "delivered" are derived from trips and deliveries.
+ * A draft may be incomplete: empty strings, quantity 0 and unit '' mean "not entered yet".
  */
 export type OrderStatus =
   | 'draft'
@@ -179,6 +205,7 @@ export type OrderStatus =
   | 'in_progress'
   | 'partially_fulfilled'
   | 'delivered'
+  | 'closed_short'
   | 'cancelled';
 
 export type OrderPriority = 'standard' | 'urgent';
@@ -218,6 +245,26 @@ export interface OrderHistoryEntry {
   status: OrderStatus;
   by: ActorRef;
   note?: string;
+  /** Previous and new values for edits and amendments. */
+  changes?: FieldChange[];
+}
+
+export type ShortClosureReason =
+  | 'client_accepted_shortfall'
+  | 'stock_unavailable'
+  | 'cargo_damaged'
+  | 'client_cancelled_balance'
+  | 'other';
+
+/** A manager's decision to close an order without delivering the full quantity. */
+export interface ShortClosure {
+  at: ISODateString;
+  by: ActorRef;
+  reason: ShortClosureReason;
+  notes?: string;
+  quantityOrdered: number;
+  quantityDelivered: number;
+  quantityOutstanding: number;
 }
 
 export interface TransportOrder {
@@ -241,9 +288,50 @@ export interface TransportOrder {
   /** Manager-only. Never exposed to client users or drivers. */
   internalNotes?: string;
   cancellationReason?: string;
+  shortClosure?: ShortClosure;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   history: OrderHistoryEntry[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Order amendments                                                     */
+/* ------------------------------------------------------------------ */
+
+export type AmendmentStatus = 'pending' | 'approved' | 'rejected';
+
+/** How an amendment affects a trip that carries the order. */
+export interface AmendmentTripImpact {
+  tripId: string;
+  tripReference: string;
+  tripStatus: TripStatus;
+  /** replan: planned trip must be re-planned before dispatch.
+   *  blocked: dispatched or under way — approval waits until it is cancelled or finished.
+   *  none: only historic (delivered) stops, which keep their recorded values. */
+  impact: 'replan' | 'blocked' | 'none';
+}
+
+/**
+ * A requested change to critical fields of an order that already has trips.
+ * Nothing changes on the order until a manager approves it.
+ */
+export interface OrderAmendment {
+  id: string;
+  reference: string;
+  orderId: string;
+  status: AmendmentStatus;
+  reason: string;
+  requestedAt: ISODateString;
+  requestedBy: ActorRef;
+  /** Field-by-field previous and requested values. */
+  changes: FieldChange[];
+  /** The full requested order details, applied as-is on approval. */
+  proposed: unknown;
+  /** Impact at the time of the request; re-checked on approval. */
+  impacts: AmendmentTripImpact[];
+  reviewedAt?: ISODateString;
+  reviewedBy?: ActorRef;
+  reviewNote?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -376,6 +464,8 @@ export interface Trip {
   delay?: TripDelay;
   notes?: string;
   cancellationReason?: string;
+  /** Set when an approved order amendment changed what this planned trip carries. Blocks dispatch until re-planned. */
+  replanRequired?: { amendmentId: string; amendmentReference: string; reason: string; at: ISODateString };
   createdAt: ISODateString;
 }
 
@@ -435,7 +525,17 @@ export type ActivityType =
   | 'trip_completed'
   | 'vehicle_status_changed'
   | 'driver_updated'
-  | 'alert_acknowledged';
+  | 'alert_acknowledged'
+  | 'order_amendment_requested'
+  | 'order_amendment_approved'
+  | 'order_amendment_rejected'
+  | 'order_closed_short'
+  | 'trip_replan_required'
+  | 'vehicle_assigned'
+  | 'driver_assigned'
+  | 'delivery_exception'
+  | 'driver_licence_updated'
+  | 'compliance_rules_updated';
 
 export interface ActivityEvent {
   id: string;
@@ -445,6 +545,10 @@ export interface ActivityEvent {
   actorRole: UserRole | 'client' | 'system';
   occurredAt: ISODateString;
   related?: EntityRef;
+  /** Human reference of the related record (e.g. TO-24100, TRP-1196, LRI-001). */
+  reference?: string;
+  /** Extra audit detail, e.g. "Licence expiry: 3 Mar 2027 → 3 Mar 2032". */
+  details?: string[];
 }
 
 /* ------------------------------------------------------------------ */

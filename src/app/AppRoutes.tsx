@@ -19,6 +19,8 @@ import { RedirectIfSignedIn, RequireRole, RootRedirect } from './guards';
 const ClientFormScreen = lazy(() => import('@/features/clients/ClientFormScreen').then((m) => ({ default: m.ClientFormScreen })));
 const ClientScreen = lazy(() => import('@/features/clients/ClientScreen').then((m) => ({ default: m.ClientScreen })));
 const ClientsScreen = lazy(() => import('@/features/clients/ClientsScreen').then((m) => ({ default: m.ClientsScreen })));
+const AuditLogScreen = lazy(() => import('@/features/admin/AuditLogScreen').then((m) => ({ default: m.AuditLogScreen })));
+const ComplianceScreen = lazy(() => import('@/features/admin/ComplianceScreen').then((m) => ({ default: m.ComplianceScreen })));
 const DriverRecordScreen = lazy(() => import('@/features/fleet/DriverRecordScreen').then((m) => ({ default: m.DriverRecordScreen })));
 const DriversScreen = lazy(() => import('@/features/fleet/DriversScreen').then((m) => ({ default: m.DriversScreen })));
 const FleetScreen = lazy(() => import('@/features/fleet/FleetScreen').then((m) => ({ default: m.FleetScreen })));
@@ -76,6 +78,8 @@ export function AppRoutes() {
         <Route path="more" element={<MoreScreen />} />
         <Route path="more/drivers" element={<DriversScreen />} />
         <Route path="more/drivers/:driverId" element={<DriverRecordScreen />} />
+        <Route path="more/compliance" element={<ComplianceScreen />} />
+        <Route path="more/audit" element={<AuditLogScreen />} />
         <Route path="more/clients" element={<ClientsScreen />} />
         <Route path="more/clients/new" element={<ClientFormScreen key="new" />} />
         <Route path="more/clients/:clientId" element={<ClientScreen />} />

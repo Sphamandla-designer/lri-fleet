@@ -61,7 +61,7 @@ function VehicleDetail({ data, vehicle: v, back }: { data: OpsData; vehicle: Veh
   const now = useNow();
   const [open, setOpen] = useState(false);
   const meta = vehicleStatusMeta[v.status];
-  const disc = expiryStatus(v.licenceDiscExpiry, now);
+  const disc = expiryStatus(v.licenceDiscExpiry, now, data.compliance.discWarningDays);
   const serviceLeft = v.nextServiceDueKm - v.odometerKm;
   const trips = data.trips.filter((t) => t.vehicleId === v.id);
   const onTrip = trips.some((t) => ['loading', 'in_transit', 'delayed', 'delivering'].includes(t.status));

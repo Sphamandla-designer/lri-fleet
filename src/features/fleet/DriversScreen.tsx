@@ -67,8 +67,8 @@ export function DriversScreen() {
                   <ul className={styles.list} aria-label="Drivers">
                     {shown.map((x) => {
                       const meta = driverStatusMeta[x.status];
-                      const licence = expiryStatus(x.licenceExpiry, now);
-                      const pdp = x.pdpExpiry ? expiryStatus(x.pdpExpiry, now) : undefined;
+                      const licence = expiryStatus(x.licenceExpiry, now, d.compliance.documentWarningDays);
+                      const pdp = x.pdpExpiry ? expiryStatus(x.pdpExpiry, now, d.compliance.documentWarningDays) : undefined;
                       const vehicle = x.assignedVehicleId ? d.vehicleById.get(x.assignedVehicleId) : undefined;
                       return (
                         <li key={x.id}>

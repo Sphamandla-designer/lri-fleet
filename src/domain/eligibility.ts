@@ -5,7 +5,7 @@
  * warnings  → missing or borderline data; the manager must acknowledge them
  *             before dispatch. Missing data is never treated as "fine".
  */
-import { LICENCE_RULES, requiresPrdp } from './compliance';
+import { complianceOf } from './compliance';
 import { handlingLabel, licenceCodeLabel, vehicleTypeLabel } from './labels';
 import type { FleetRecords } from './records';
 import type { HandlingRequirement, Trip } from './types';
@@ -48,6 +48,7 @@ export function vehicleEligibility(records: FleetRecords, trip: Trip, vehicleId:
   const vehicle = records.vehicles.find((v) => v.id === vehicleId);
   if (!vehicle) return { eligible: false, blockers: ['Vehicle not found.'], warnings };
   const [, end] = tripWindow(trip, now);
+  const rules = complianceOf(records);
 
   if (vehicle.status === 'maintenance') blockers.push(`In maintenance${vehicle.statusNote ? `: ${vehicle.statusNote}` : ''}.`);
   if (vehicle.status === 'out_of_service') blockers.push(`Out of service${vehicle.statusNote ? `: ${vehicle.statusNote}` : ''}.`);
@@ -55,7 +56,7 @@ export function vehicleEligibility(records: FleetRecords, trip: Trip, vehicleId:
   const disc = Date.parse(vehicle.licenceDiscExpiry);
   if (disc < now.getTime()) blockers.push('Licence disc has expired.');
   else if (disc < end) blockers.push(`Licence disc expires ${fmt(vehicle.licenceDiscExpiry)}, before this trip ends.`);
-  else if (disc - end < 14 * 86_400_000) warnings.push(`Licence disc expires soon (${fmt(vehicle.licenceDiscExpiry)}).`);
+  else if (disc - end < rules.discWarningDays * 86_400_000) warnings.push(`Licence disc expires soon (${fmt(vehicle.licenceDiscExpiry)}).`);
 
   for (const t of conflicts(records, trip, now, 'vehicleId', vehicle.id)) {
     blockers.push(`Committed to ${t.reference} (${fmt(t.plannedDepartureAt)} – ${fmt(t.estimatedArrivalAt)}).`);
@@ -98,25 +99,27 @@ export function driverEligibility(
   if (!driver) return { eligible: false, blockers: ['Driver not found.'], warnings };
   const vehicle = vehicleId ? records.vehicles.find((v) => v.id === vehicleId) : undefined;
   const [, end] = tripWindow(trip, now);
+  const rules = complianceOf(records);
+  const warnMs = rules.documentWarningDays * 86_400_000;
 
   if (driver.status === 'on_leave') blockers.push('On leave.');
   if (driver.status === 'off_duty') warnings.push('Currently off duty — confirm they are available for this trip.');
 
   const licence = Date.parse(driver.licenceExpiry);
   if (licence < end) blockers.push(licence < now.getTime() ? 'Driving licence has expired.' : `Driving licence expires ${fmt(driver.licenceExpiry)}, before this trip ends.`);
-  else if (licence - end < 30 * 86_400_000) warnings.push(`Driving licence expires soon (${fmt(driver.licenceExpiry)}).`);
+  else if (licence - end < warnMs) warnings.push(`Driving licence expires soon (${fmt(driver.licenceExpiry)}).`);
 
   if (vehicle) {
-    const rule = LICENCE_RULES[vehicle.type][driver.licenceCode];
-    if (!rule) blockers.push(`${licenceCodeLabel[driver.licenceCode]} doesn’t cover a ${vehicleTypeLabel[vehicle.type].toLowerCase()}.`);
+    const rule = rules.licenceRules[vehicle.type]?.[driver.licenceCode];
+    if (!rule) blockers.push(`${licenceCodeLabel[driver.licenceCode]} isn’t allowed for a ${vehicleTypeLabel[vehicle.type].toLowerCase()} under the current compliance rules.`);
     else if (rule === 'check') {
-      warnings.push(`${licenceCodeLabel[driver.licenceCode]} covers this ${vehicleTypeLabel[vehicle.type].toLowerCase()} only within a mass limit. Vehicle mass isn’t recorded — confirm.`);
+      warnings.push(`${licenceCodeLabel[driver.licenceCode]} is allowed for a ${vehicleTypeLabel[vehicle.type].toLowerCase()} only with a manager’s confirmation (e.g. a mass limit that isn’t on record).`);
     }
-    if (requiresPrdp(vehicle.type)) {
+    if (rules.prdpRequired[vehicle.type]) {
       if (!driver.pdpExpiry) blockers.push('No professional driving permit (PrDP) on record.');
       else if (Date.parse(driver.pdpExpiry) < end) {
         blockers.push(Date.parse(driver.pdpExpiry) < now.getTime() ? 'PrDP has expired.' : `PrDP expires ${fmt(driver.pdpExpiry)}, before this trip ends.`);
-      } else if (Date.parse(driver.pdpExpiry) - end < 30 * 86_400_000) warnings.push(`PrDP expires soon (${fmt(driver.pdpExpiry)}).`);
+      } else if (Date.parse(driver.pdpExpiry) - end < warnMs) warnings.push(`PrDP expires soon (${fmt(driver.pdpExpiry)}).`);
     }
   }
 

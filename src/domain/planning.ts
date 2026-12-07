@@ -175,10 +175,18 @@ export function updateTripPlan(ctx: OpContext, tripId: string, input: TripPlanIn
   trip.distanceKm = input.distanceKm;
   trip.notes = trimOrUndefined(input.notes);
   trip.lastStatusUpdateAt = ctx.now.toISOString();
+  const replanned = trip.replanRequired;
+  trip.replanRequired = undefined;
   // Orders removed from the trip must be re-derived too.
   ctx.records.orders.filter((o) => before.has(o.id)).forEach((o) => syncOrderStatus(ctx, o));
   syncOrdersForTrip(ctx, trip);
-  logActivity(ctx, 'trip_updated', `${trip.reference} plan updated`, { kind: 'trip', id: trip.id });
+  logActivity(
+    ctx,
+    'trip_updated',
+    `${trip.reference} plan updated${replanned ? ` after amendment ${replanned.amendmentReference}` : ''}`,
+    { kind: 'trip', id: trip.id },
+    replanned ? [`Re-planned: ${replanned.reason}`] : undefined,
+  );
   return trip;
 }
 
@@ -201,6 +209,7 @@ export function cancelTrip(ctx: OpContext, tripId: string, reason: string): Trip
   const at = ctx.now.toISOString();
   trip.status = 'cancelled';
   trip.cancellationReason = trimmed;
+  trip.replanRequired = undefined;
   trip.stops.forEach((s) => (s.status = 'cancelled'));
   trip.statusHistory.push({ status: 'cancelled', at, byName: ctx.actor.displayName, byRole: ctx.actor.role, note: trimmed });
   trip.lastStatusUpdateAt = at;
@@ -211,6 +220,7 @@ export function cancelTrip(ctx: OpContext, tripId: string, reason: string): Trip
     'trip_cancelled',
     `${trip.reference} cancelled${wasDispatched && driver ? ` — ${driver.firstName} ${driver.lastName} no longer assigned` : ''}`,
     { kind: 'trip', id: trip.id },
+    [`Reason: ${trimmed}`],
   );
   return trip;
 }

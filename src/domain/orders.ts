@@ -6,14 +6,17 @@
  * delivered while other quantities are still outstanding.
  */
 import { DomainError } from './errors';
-import { cargoUnitLabel, formatQuantity } from './labels';
+import { cargoUnitLabel, formatQuantity, handlingLabel } from './labels';
 import { logActivity, nextReference, type FleetRecords, type OpContext } from './records';
 import type {
   Cargo,
+  CargoUnit,
   Contact,
+  FieldChange,
   OrderPriority,
   OrderStatus,
   Place,
+  ShortClosureReason,
   Trip,
   TransportOrder,
 } from './types';
@@ -28,7 +31,9 @@ import {
 } from './validation';
 
 /** Statuses a manager sets directly; the rest are derived from trips. */
-const MANUAL_STATUSES: readonly OrderStatus[] = ['draft', 'submitted', 'cancelled'];
+const MANUAL_STATUSES: readonly OrderStatus[] = ['draft', 'submitted', 'cancelled', 'closed_short'];
+/** Orders that can no longer change. */
+export const CLOSED_STATUSES: readonly OrderStatus[] = ['delivered', 'closed_short', 'cancelled'];
 /** Orders that can have trips planned against them. */
 export const PLANNABLE_STATUSES: readonly OrderStatus[] = ['confirmed', 'scheduled', 'in_progress', 'partially_fulfilled'];
 const STARTED_TRIP: readonly Trip['status'][] = ['loading', 'in_transit', 'delayed', 'delivering', 'completed'];
@@ -45,7 +50,8 @@ export interface OrderInput {
   priority: OrderPriority;
   collection: { place: Place; contact: Contact };
   delivery: { place: Place; contact: Contact };
-  cargo: Cargo;
+  /** Quantity may be missing (undefined) and unit '' while drafting. */
+  cargo: Omit<Cargo, 'quantity' | 'unit'> & { quantity?: number; unit: CargoUnit | '' };
   collectionDate: string;
   requiredDeliveryBy: string;
   specialInstructions?: string;
@@ -84,7 +90,8 @@ export function validateOrderInput(
   const c = input.cargo;
   checkRequired(errors, 'cargo.description', c?.description, 'Describe the cargo.');
   checkMaxLength(errors, 'cargo.description', c?.description, 160);
-  if (!Number.isInteger(c?.quantity) || (c?.quantity ?? 0) < 1) errors['cargo.quantity'] = 'Enter a whole number of 1 or more.';
+  if (c?.quantity === undefined || Number.isNaN(c.quantity)) errors['cargo.quantity'] = 'Enter the quantity.';
+  else if (!Number.isInteger(c.quantity) || c.quantity < 1) errors['cargo.quantity'] = 'Enter a whole number of 1 or more.';
   else if (c.quantity > 10_000) errors['cargo.quantity'] = 'Check the quantity — it is unusually large.';
   if (!c?.unit || !(c.unit in cargoUnitLabel)) errors['cargo.unit'] = 'Choose a unit.';
   checkOptionalPositive(errors, 'cargo.weightKg', c?.weightKg, 'Weight');
@@ -109,40 +116,182 @@ export function validateOrderInput(
   return errors;
 }
 
+/**
+ * Errors that stop a DRAFT from being saved: no client, numbers that can't be
+ * stored, or text that is too long. Missing information is allowed in a draft
+ * and reported by `orderIssues` instead.
+ */
+export function validateDraftInput(input: OrderInput, records: Pick<FleetRecords, 'clients'>): FieldErrors {
+  const full = validateOrderInput(input, { records, now: new Date(0), checkCollectionInPast: false });
+  const errors: FieldErrors = {};
+  for (const [key, message] of Object.entries(full)) {
+    const typedQuantity = key === 'cargo.quantity' && input.cargo.quantity !== undefined && !Number.isNaN(input.cargo.quantity);
+    const badNumber = typedQuantity || key === 'cargo.weightKg' || key === 'cargo.dimensions';
+    if (key === 'clientId' || badNumber || message.startsWith('Keep this under')) errors[key] = message;
+  }
+  if (input.cargo.quantity !== undefined && Number.isNaN(input.cargo.quantity)) errors['cargo.quantity'] = 'Enter a whole number of 1 or more.';
+  return errors;
+}
+
+/** Order → form input. Draft placeholders (quantity 0, unit '') become "not entered". */
+export function orderToInput(o: TransportOrder): OrderInput {
+  return {
+    clientId: o.clientId,
+    clientReference: o.clientReference,
+    priority: o.priority,
+    collection: o.collection,
+    delivery: o.delivery,
+    cargo: { ...o.cargo, quantity: o.cargo.quantity > 0 ? o.cargo.quantity : undefined },
+    collectionDate: o.collectionDate,
+    requiredDeliveryBy: o.requiredDeliveryBy,
+    specialInstructions: o.specialInstructions,
+    internalNotes: o.internalNotes,
+  };
+}
+
+/** What still needs attention before an order can be confirmed (empty when complete). */
+export function orderIssues(order: TransportOrder, records: Pick<FleetRecords, 'clients'>, now: Date): FieldErrors {
+  return validateOrderInput(orderToInput(order), { records, now, checkCollectionInPast: true });
+}
+
+/** People-friendly names for order fields, used for missing-information lists and change history. */
+export const ORDER_FIELD_LABEL: Record<string, string> = {
+  clientId: 'Client',
+  clientReference: 'Client reference',
+  priority: 'Priority',
+  'collection.place': 'Collection address',
+  'collection.contact': 'Collection contact',
+  'delivery.place': 'Delivery address',
+  'delivery.contact': 'Delivery contact',
+  'cargo.description': 'Cargo description',
+  'cargo.quantity': 'Quantity',
+  'cargo.unit': 'Unit',
+  'cargo.weightKg': 'Total weight',
+  'cargo.dimensions': 'Dimensions',
+  'cargo.handling': 'Handling requirements',
+  collectionDate: 'Collection date',
+  requiredDeliveryBy: 'Required delivery date',
+  specialInstructions: 'Special instructions',
+  internalNotes: 'Internal notes',
+};
+
+/** "collection.place.city" → "Collection address" */
+export function orderFieldLabel(key: string): string {
+  const parts = key.split('.');
+  for (let n = parts.length; n > 0; n--) {
+    const label = ORDER_FIELD_LABEL[parts.slice(0, n).join('.')];
+    if (label) return label;
+  }
+  return key;
+}
+
 function cleanPlace(p: Place): Place {
   return {
-    name: p.name.trim(),
+    name: (p.name ?? '').trim(),
     street: trimOrUndefined(p.street),
     suburb: trimOrUndefined(p.suburb),
-    city: p.city.trim(),
-    province: p.province,
+    city: (p.city ?? '').trim(),
+    province: p.province ?? '',
     postalCode: trimOrUndefined(p.postalCode),
     point: p.point,
   };
 }
 
-const cleanContact = (c: Contact): Contact => ({ name: c.name.trim(), phone: c.phone.trim(), email: trimOrUndefined(c.email) });
+const cleanContact = (c: Contact): Contact => ({ name: (c.name ?? '').trim(), phone: (c.phone ?? '').trim(), email: trimOrUndefined(c.email) });
 
-function cleanCargo(c: Cargo): Cargo {
+function cleanCargo(c: OrderInput['cargo']): Cargo {
   return {
-    description: c.description.trim(),
-    quantity: c.quantity,
-    unit: c.unit,
+    description: (c.description ?? '').trim(),
+    // 0 and '' are draft placeholders for "not entered yet".
+    quantity: c.quantity !== undefined && Number.isFinite(c.quantity) ? c.quantity : 0,
+    unit: c.unit as CargoUnit,
     weightKg: c.weightKg,
     dimensions: c.dimensions,
     handling: [...new Set(c.handling)],
   };
 }
 
-function applyInput(order: TransportOrder, input: OrderInput) {
+const toIso = (v: string) => (v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : '');
+
+/* ------------------------------------------------------------------ */
+/* Change tracking                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Fields that define the transport arrangement. Once trips exist they change only through an amendment. */
+export const CRITICAL_FIELDS = [
+  'collection.place',
+  'collection.contact',
+  'delivery.place',
+  'delivery.contact',
+  'cargo.description',
+  'cargo.quantity',
+  'cargo.unit',
+  'cargo.weightKg',
+  'cargo.dimensions',
+  'cargo.handling',
+  'collectionDate',
+  'requiredDeliveryBy',
+  'specialInstructions',
+] as const;
+
+/** Fields that can never change once trips exist (create a new order instead). */
+export const HARD_LOCKED_FIELDS = ['clientId', 'cargo.unit'] as const;
+
+const fmtDate = (iso: string) =>
+  iso && !Number.isNaN(Date.parse(iso))
+    ? new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+    : '';
+const fmtPlace = (p: Place) => [p.name, p.street, p.suburb, p.city, p.province, p.postalCode].map((x) => x?.trim()).filter(Boolean).join(', ');
+const fmtContact = (c: Contact) => [c.name?.trim(), c.phone?.trim()].filter(Boolean).join(' · ');
+
+/** Every tracked field, formatted for comparison and display. */
+function formatFields(v: OrderInput, records: Pick<FleetRecords, 'clients'>): Record<string, string> {
+  const c = v.cargo;
+  return {
+    clientId: records.clients.find((x) => x.id === v.clientId)?.name ?? '',
+    clientReference: v.clientReference?.trim() ?? '',
+    priority: v.priority === 'urgent' ? 'Urgent' : 'Standard',
+    'collection.place': fmtPlace(v.collection.place),
+    'collection.contact': fmtContact(v.collection.contact),
+    'delivery.place': fmtPlace(v.delivery.place),
+    'delivery.contact': fmtContact(v.delivery.contact),
+    'cargo.description': c.description?.trim() ?? '',
+    'cargo.quantity': c.quantity !== undefined && Number.isFinite(c.quantity) && c.quantity > 0 ? String(c.quantity) : '',
+    'cargo.unit': c.unit ? cargoUnitLabel[c.unit] : '',
+    'cargo.weightKg': c.weightKg !== undefined && Number.isFinite(c.weightKg) ? `${c.weightKg.toLocaleString('en-ZA')} kg` : '',
+    'cargo.dimensions': c.dimensions ? `${c.dimensions.lengthM} × ${c.dimensions.widthM} × ${c.dimensions.heightM} m` : '',
+    'cargo.handling': [...c.handling].sort().map((h) => handlingLabel[h]).join(', '),
+    collectionDate: fmtDate(v.collectionDate),
+    requiredDeliveryBy: fmtDate(v.requiredDeliveryBy),
+    specialInstructions: v.specialInstructions?.trim() ?? '',
+    internalNotes: v.internalNotes?.trim() ?? '',
+  };
+}
+
+/** Field-by-field differences between an order and new details. */
+export function diffOrder(order: TransportOrder, input: OrderInput, records: Pick<FleetRecords, 'clients'>): FieldChange[] {
+  const before = formatFields(orderToInput(order), records);
+  const after = formatFields(input, records);
+  return Object.keys(ORDER_FIELD_LABEL)
+    .filter((k) => before[k] !== after[k])
+    .map((k) => ({ field: k, label: ORDER_FIELD_LABEL[k]!, from: before[k] || 'Not set', to: after[k] || 'Not set' }));
+}
+
+export const describeChange = (c: FieldChange) => `${c.label}: ${c.from} → ${c.to}`;
+
+/** Trips (not cancelled) that carry the order. Their existence locks critical fields. */
+export const activeTripsForOrder = (trips: readonly Trip[], orderId: string) =>
+  tripsCarryingOrder(trips, orderId).filter((t) => t.status !== 'cancelled');
+
+export function applyInput(order: TransportOrder, input: OrderInput) {
   order.clientId = input.clientId;
   order.clientReference = trimOrUndefined(input.clientReference);
   order.priority = input.priority;
   order.collection = { place: cleanPlace(input.collection.place), contact: cleanContact(input.collection.contact) };
   order.delivery = { place: cleanPlace(input.delivery.place), contact: cleanContact(input.delivery.contact) };
   order.cargo = cleanCargo(input.cargo);
-  order.collectionDate = new Date(input.collectionDate).toISOString();
-  order.requiredDeliveryBy = new Date(input.requiredDeliveryBy).toISOString();
+  order.collectionDate = toIso(input.collectionDate);
+  order.requiredDeliveryBy = toIso(input.requiredDeliveryBy);
   order.specialInstructions = trimOrUndefined(input.specialInstructions);
   order.internalNotes = trimOrUndefined(input.internalNotes);
 }
@@ -157,19 +306,33 @@ function findOrder(records: FleetRecords, id: string) {
   return order;
 }
 
-function pushHistory(ctx: OpContext, order: TransportOrder, status: OrderStatus, note?: string) {
-  order.history.push({ at: ctx.now.toISOString(), status, by: { name: ctx.actor.displayName, role: ctx.actor.role }, note });
+export function pushHistory(ctx: OpContext, order: TransportOrder, status: OrderStatus, note?: string, changes?: FieldChange[]) {
+  order.history.push({
+    at: ctx.now.toISOString(),
+    status,
+    by: { name: ctx.actor.displayName, role: ctx.actor.role },
+    note,
+    changes: changes?.length ? changes : undefined,
+  });
 }
 
 /* ------------------------------------------------------------------ */
 /* Manager actions                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Creates an order as a draft, or confirmed straight away. */
+/**
+ * Creates an order as a draft (may be incomplete) or confirmed straight away
+ * (must pass full validation).
+ */
 export function createOrder(ctx: OpContext, input: OrderInput, mode: 'draft' | 'confirm'): TransportOrder {
   requireManager(ctx);
-  const errors = validateOrderInput(input, { records: ctx.records, now: ctx.now, checkCollectionInPast: true });
-  if (Object.keys(errors).length) throw new DomainError('invalid', 'Some order details need attention.', errors);
+  const errors =
+    mode === 'draft'
+      ? validateDraftInput(input, ctx.records)
+      : validateOrderInput(input, { records: ctx.records, now: ctx.now, checkCollectionInPast: true });
+  if (Object.keys(errors).length) {
+    throw new DomainError('invalid', mode === 'draft' ? 'This draft can’t be saved yet.' : 'Some order details need attention.', errors);
+  }
 
   const at = ctx.now.toISOString();
   const order = {
@@ -182,7 +345,8 @@ export function createOrder(ctx: OpContext, input: OrderInput, mode: 'draft' | '
     history: [],
   } as unknown as TransportOrder;
   applyInput(order, input);
-  pushHistory(ctx, order, 'draft', 'Created');
+  const missing = mode === 'draft' ? Object.keys(orderIssues(order, ctx.records, ctx.now)).length : 0;
+  pushHistory(ctx, order, 'draft', missing ? `Created — ${missing} item${missing > 1 ? 's' : ''} still missing` : 'Created');
   if (mode === 'confirm') pushHistory(ctx, order, 'confirmed');
   ctx.records.orders.push(order);
 
@@ -197,42 +361,54 @@ export function createOrder(ctx: OpContext, input: OrderInput, mode: 'draft' | '
 }
 
 /**
- * Edits an order. Once trips are planned, the client and addresses are locked
- * and the quantity can't drop below what is already allocated or delivered.
+ * Edits an order directly.
+ *  - Drafts: saved even if incomplete (`confirm: true` saves and confirms in one step).
+ *  - Confirmed orders without trips: full validation; previous values kept in history.
+ *  - Orders with trips: only non-critical fields (client reference, priority,
+ *    internal notes) change here. Critical changes go through an amendment
+ *    (`amendments.ts`), so a confirmed transport arrangement is never silently overwritten.
  */
-export function updateOrder(ctx: OpContext, orderId: string, input: OrderInput): TransportOrder {
+export function updateOrder(ctx: OpContext, orderId: string, input: OrderInput, opts: { confirm?: boolean } = {}): TransportOrder {
   requireManager(ctx);
   const order = findOrder(ctx.records, orderId);
-  if (order.status === 'cancelled' || order.status === 'delivered') {
-    throw new DomainError('not_allowed', `A ${order.status} order can’t be edited.`);
+  if (CLOSED_STATUSES.includes(order.status)) {
+    throw new DomainError('not_allowed', `A ${order.status.replace('_', ' ')} order can’t be edited.`);
   }
-  const errors = validateOrderInput(input, { records: ctx.records, now: ctx.now, checkCollectionInPast: false });
+  const isDraft = order.status === 'draft';
+  if (opts.confirm && !isDraft && order.status !== 'submitted') throw new DomainError('conflict', 'This order is already confirmed.');
 
-  const trips = tripsCarryingOrder(ctx.records.trips, order.id).filter((t) => t.status !== 'cancelled');
-  if (trips.length) {
-    const samePlace = (a: Place, b: Place) =>
-      a.name.trim() === b.name.trim() && (a.street ?? '').trim() === (b.street ?? '').trim() && a.city.trim() === b.city.trim();
-    if (input.clientId !== order.clientId) errors.clientId = 'The client can’t change once trips are planned.';
-    if (!samePlace(input.collection.place, order.collection.place)) {
-      errors['collection.place.name'] = 'Collection address is locked because trips are planned. Cancel those trips first.';
-    }
-    if (!samePlace(input.delivery.place, order.delivery.place)) {
-      errors['delivery.place.name'] = 'Delivery address is locked because trips are planned. Cancel those trips first.';
-    }
-    const f = orderFulfilment(order, ctx.records.trips);
-    const committed = f.delivered + f.allocatedOpen;
-    if (input.cargo.unit !== order.cargo.unit) errors['cargo.unit'] = 'The unit can’t change once trips are planned.';
-    if (input.cargo.quantity < committed) {
-      errors['cargo.quantity'] = `At least ${formatQuantity(committed, order.cargo.unit)} is already planned or delivered.`;
+  const errors =
+    isDraft && !opts.confirm
+      ? validateDraftInput(input, ctx.records)
+      : validateOrderInput(input, { records: ctx.records, now: ctx.now, checkCollectionInPast: Boolean(opts.confirm) });
+
+  const changes = diffOrder(order, input, ctx.records);
+  if (activeTripsForOrder(ctx.records.trips, order.id).length) {
+    const critical = changes.filter((c) => (CRITICAL_FIELDS as readonly string[]).includes(c.field) || (HARD_LOCKED_FIELDS as readonly string[]).includes(c.field));
+    if (critical.length) {
+      throw new DomainError(
+        'not_allowed',
+        `Trips are planned for this order, so ${critical.map((c) => c.label.toLowerCase()).join(', ')} can only change through an amendment request.`,
+      );
     }
   }
-  if (Object.keys(errors).length) throw new DomainError('invalid', 'Some order details need attention.', errors);
+  if (Object.keys(errors).length) {
+    throw new DomainError('invalid', opts.confirm ? 'Complete the missing order details before confirming.' : 'Some order details need attention.', errors);
+  }
 
   applyInput(order, input);
   order.updatedAt = ctx.now.toISOString();
-  pushHistory(ctx, order, order.status, 'Details updated');
-  syncOrderStatus(ctx, order);
-  logActivity(ctx, 'order_updated', `Order ${order.reference} updated`, { kind: 'order', id: order.id });
+  if (changes.length) pushHistory(ctx, order, order.status, 'Details updated', changes);
+  const ref = { kind: 'order', id: order.id } as const;
+  if (changes.length) logActivity(ctx, 'order_updated', `Order ${order.reference} updated`, ref, changes.map(describeChange));
+  if (opts.confirm) {
+    const wasRequest = order.status === 'submitted';
+    order.status = 'confirmed';
+    pushHistory(ctx, order, 'confirmed', wasRequest ? 'Client request approved' : undefined);
+    logActivity(ctx, 'order_confirmed', `Order ${order.reference} confirmed`, ref);
+  } else {
+    syncOrderStatus(ctx, order);
+  }
   return order;
 }
 
@@ -243,7 +419,7 @@ export function confirmOrder(ctx: OpContext, orderId: string): TransportOrder {
   if (order.status !== 'draft' && order.status !== 'submitted') {
     throw new DomainError('conflict', `Only draft or submitted orders can be confirmed. This order is ${order.status.replace('_', ' ')}.`);
   }
-  const errors = validateOrderInput(order as unknown as OrderInput, { records: ctx.records, now: ctx.now, checkCollectionInPast: false });
+  const errors = orderIssues(order, ctx.records, ctx.now);
   if (Object.keys(errors).length) {
     throw new DomainError('invalid', 'Complete the missing order details before confirming.', errors);
   }
@@ -270,8 +446,8 @@ export function cancelOrder(ctx: OpContext, orderId: string, reason: string): Tr
   const order = findOrder(ctx.records, orderId);
   if (isBlank(reason)) throw new DomainError('invalid', 'Give a reason for cancelling.', { reason: 'Give a reason for cancelling.' });
   if (reason.trim().length > 280) throw new DomainError('invalid', 'Keep the reason under 280 characters.', { reason: 'Keep the reason under 280 characters.' });
-  if (order.status === 'cancelled' || order.status === 'delivered') {
-    throw new DomainError('not_allowed', `A ${order.status} order can’t be cancelled.`);
+  if (CLOSED_STATUSES.includes(order.status)) {
+    throw new DomainError('not_allowed', `A ${order.status.replace('_', ' ')} order can’t be cancelled.`);
   }
   const trips = tripsCarryingOrder(ctx.records.trips, order.id).filter((t) => t.status !== 'cancelled');
   const blocking = trips.filter((t) => t.status !== 'planned');
@@ -328,8 +504,10 @@ export interface OrderFulfilment {
   allocatedOpen: number;
   /** Of `allocatedOpen`, the part on trips already under way. */
   onTheRoad: number;
-  /** Still to be planned on a trip. */
+  /** Still to be planned on a trip (includes failed and short quantities). */
   unplanned: number;
+  /** Ordered minus delivered: what the client has not yet received. */
+  outstanding: number;
 }
 
 export function orderFulfilment(order: TransportOrder, trips: readonly Trip[]): OrderFulfilment {
@@ -361,6 +539,7 @@ export function orderFulfilment(order: TransportOrder, trips: readonly Trip[]): 
     allocatedOpen,
     onTheRoad,
     unplanned: Math.max(0, ordered - delivered - allocatedOpen),
+    outstanding: Math.max(0, ordered - delivered),
   };
 }
 
@@ -397,3 +576,70 @@ export function allocationWeight(order: TransportOrder, quantity: number): numbe
   if (order.cargo.weightKg === undefined) return undefined;
   return Math.round((order.cargo.weightKg * quantity) / order.cargo.quantity);
 }
+
+/* ------------------------------------------------------------------ */
+/* Short-delivery closure                                               */
+/* ------------------------------------------------------------------ */
+
+export const SHORT_CLOSURE_NOTES_MAX = 500;
+
+/** Why an order can't be closed short right now, or null when it can. */
+export function shortClosureBlocker(order: TransportOrder, trips: readonly Trip[]): string | null {
+  if (CLOSED_STATUSES.includes(order.status)) return `This order is already ${order.status.replace('_', ' ')}.`;
+  if (order.status === 'draft' || order.status === 'submitted') return 'Only confirmed orders can be closed short.';
+  const f = orderFulfilment(order, trips);
+  if (f.outstanding === 0) return 'Nothing is outstanding on this order.';
+  if (f.delivered === 0 && f.failed === 0) return 'Nothing has been delivered or attempted yet. Cancel the order instead.';
+  if (f.allocatedOpen > 0) {
+    return `${formatQuantity(f.allocatedOpen, order.cargo.unit)} is still on open trips. Cancel those trips or wait for their deliveries first.`;
+  }
+  return null;
+}
+
+/**
+ * A manager authorises closing an order without delivering the full quantity.
+ * Never automatic: a short delivery leaves the order open for re-planning
+ * until someone takes this decision.
+ */
+export function closeOrderShort(ctx: OpContext, orderId: string, input: { reason: ShortClosureReason; notes?: string }): TransportOrder {
+  requireManager(ctx);
+  const order = findOrder(ctx.records, orderId);
+  const blocker = shortClosureBlocker(order, ctx.records.trips);
+  if (blocker) throw new DomainError('not_allowed', blocker);
+  const errors: FieldErrors = {};
+  const reasons: ShortClosureReason[] = ['client_accepted_shortfall', 'stock_unavailable', 'cargo_damaged', 'client_cancelled_balance', 'other'];
+  if (!reasons.includes(input.reason)) errors.reason = 'Choose why the order is being closed short.';
+  if (input.reason === 'other' && isBlank(input.notes)) errors.notes = 'Explain the reason.';
+  checkMaxLength(errors, 'notes', input.notes, SHORT_CLOSURE_NOTES_MAX);
+  if (Object.keys(errors).length) throw new DomainError('invalid', 'Some details need attention.', errors);
+
+  const f = orderFulfilment(order, ctx.records.trips);
+  const by = { name: ctx.actor.displayName, role: ctx.actor.role };
+  order.shortClosure = {
+    at: ctx.now.toISOString(),
+    by,
+    reason: input.reason,
+    notes: trimOrUndefined(input.notes),
+    quantityOrdered: f.ordered,
+    quantityDelivered: f.delivered,
+    quantityOutstanding: f.outstanding,
+  };
+  order.status = 'closed_short';
+  order.updatedAt = ctx.now.toISOString();
+  const summary = `${formatQuantity(f.delivered, order.cargo.unit)} of ${formatQuantity(f.ordered, order.cargo.unit)} delivered; ${formatQuantity(f.outstanding, order.cargo.unit)} not delivered`;
+  pushHistory(ctx, order, 'closed_short', `Closed short — authorised by ${by.name}. ${summary}.`);
+  logActivity(ctx, 'order_closed_short', `Order ${order.reference} closed short`, { kind: 'order', id: order.id }, [
+    summary,
+    `Reason: ${SHORT_CLOSURE_REASON_LABEL[input.reason]}`,
+    ...(order.shortClosure.notes ? [`Notes: ${order.shortClosure.notes}`] : []),
+  ]);
+  return order;
+}
+
+export const SHORT_CLOSURE_REASON_LABEL: Record<ShortClosureReason, string> = {
+  client_accepted_shortfall: 'Client accepted the shortfall',
+  stock_unavailable: 'Balance not available for collection',
+  cargo_damaged: 'Balance damaged or written off',
+  client_cancelled_balance: 'Client cancelled the balance',
+  other: 'Other',
+};

@@ -116,7 +116,7 @@ describe('manager navigation', () => {
     }
     await user.click(within(bottom).getByRole('link', { name: 'More' }));
     const more = await screen.findByRole('navigation', { name: 'More sections' });
-    for (const label of ['Drivers', 'Clients', 'Deliveries', 'Reports', 'Notifications', 'Settings']) {
+    for (const label of ['Drivers', 'Clients', 'Compliance rules', 'Audit log', 'Deliveries', 'Reports', 'Notifications', 'Settings']) {
       expect(within(more).getByRole('link', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }
   });

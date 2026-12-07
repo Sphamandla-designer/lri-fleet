@@ -10,7 +10,9 @@ import {
   MapPin,
   PackageCheck,
   Route as RouteIcon,
+  ScrollText,
   Settings,
+  ShieldCheck,
   Truck,
   UserRound,
   Users,
@@ -44,6 +46,8 @@ export const managerMoreNav: NavItem[] = [
   { id: 'clients', label: 'Clients', path: `${MANAGER_BASE}/more/clients`, icon: Building2, description: 'Client organisations, contacts and order history' },
   { id: 'deliveries', label: 'Deliveries', path: `${MANAGER_BASE}/more/deliveries`, icon: PackageCheck, planned: true, description: 'Proof of delivery and delivery history' },
   { id: 'reports', label: 'Reports', path: `${MANAGER_BASE}/more/reports`, icon: ChartColumn, planned: true, description: 'Operational performance reporting' },
+  { id: 'compliance', label: 'Compliance rules', path: `${MANAGER_BASE}/more/compliance`, icon: ShieldCheck, description: 'Licence and vehicle compatibility, expiry warnings' },
+  { id: 'audit', label: 'Audit log', path: `${MANAGER_BASE}/more/audit`, icon: ScrollText, description: 'Who changed what, and when' },
   { id: 'notifications', label: 'Notifications', path: `${MANAGER_BASE}/more/notifications`, icon: Bell, description: 'Operational alerts' },
   { id: 'settings', label: 'Settings', path: `${MANAGER_BASE}/more/settings`, icon: Settings, planned: true, description: 'Account and organisation settings' },
 ];

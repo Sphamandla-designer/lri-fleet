@@ -5,6 +5,8 @@ import { combineQueries } from '@/lib/combineQueries';
 import {
   useActivity,
   useAlerts,
+  useAmendments,
+  useCompliance,
   useClients,
   useClientUsers,
   useDrivers,
@@ -35,11 +37,15 @@ export function useOpsData() {
     useTrips(),
     useAlerts(),
     useActivity(),
+    useAmendments(),
+    useCompliance(),
   ] as const);
   const data = useMemo<OpsData | undefined>(() => {
     if (!state.data) return undefined;
-    const [vehicles, drivers, clients, clientUsers, orders, trips, alerts, activity] = state.data;
+    const [vehicles, drivers, clients, clientUsers, orders, trips, alerts, activity, amendments, compliance] = state.data;
     return {
+      amendments,
+      compliance,
       vehicles,
       drivers,
       clients,

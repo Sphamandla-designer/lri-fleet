@@ -8,7 +8,8 @@
  * rules do, so the sample can't contradict itself.
  */
 import { deriveOrderStatus } from '@/domain/orders';
-import type { FleetRecords } from '@/domain/records';
+import { DEFAULT_COMPLIANCE } from '@/domain/compliance';
+import { referenceOf, type FleetRecords } from '@/domain/records';
 import type {
   ActivityEvent,
   Cargo,
@@ -159,6 +160,7 @@ export function createSampleDataset(now: Date = new Date()): FleetDataset {
     licenceNumber: `DEMO${400000 + n * 7311}`,
     licenceExpiry: day(licenceDays),
     pdpExpiry: pdpDays === undefined ? undefined : day(pdpDays),
+    pdpCategories: pdpDays === undefined ? undefined : ['G'],
     status,
     assignedVehicleId,
   });
@@ -458,7 +460,10 @@ export function createSampleDataset(now: Date = new Date()): FleetDataset {
     { id: 'ac-10', type: 'trip_completed', message: 'TRP-1183 completed — 1 stop(s)', actorName: 'Zanele Mabaso', actorRole: 'driver', occurredAt: at(-20.4), related: { kind: 'trip', id: 'tr-09' } },
   ];
 
-  return { vehicles, drivers, clients, clientUsers, orders, trips, alerts, activity };
+  const records = { vehicles, drivers, clients, clientUsers, orders, trips, alerts, activity, amendments: [], compliance: structuredClone(DEFAULT_COMPLIANCE) };
+  // Audit entries carry the human reference of their record.
+  records.activity = activity.map((a) => ({ ...a, reference: referenceOf(records, a.related) }));
+  return records;
 }
 
 /** Plausible status timeline for a sample trip, derived from its timestamps. */

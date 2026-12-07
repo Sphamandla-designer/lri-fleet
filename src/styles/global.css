@@ -112,7 +112,8 @@ ol {
 }
 
 /* Tap-to-call links are used on the road: give them a full touch target. */
-a[href^='tel:'] {
+a[href^='tel:'],
+a[href^='mailto:'] {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target);

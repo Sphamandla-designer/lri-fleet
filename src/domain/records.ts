@@ -1,3 +1,4 @@
+import type { ComplianceSettings } from './compliance';
 import type {
   ActivityEvent,
   Client,
@@ -5,6 +6,7 @@ import type {
   Driver,
   EntityRef,
   OperationalAlert,
+  OrderAmendment,
   SessionUser,
   Trip,
   TransportOrder,
@@ -21,6 +23,8 @@ export interface FleetRecords {
   trips: Trip[];
   alerts: OperationalAlert[];
   activity: ActivityEvent[];
+  amendments: OrderAmendment[];
+  compliance: ComplianceSettings;
 }
 
 export type Actor = Pick<SessionUser, 'displayName' | 'role' | 'driverId'>;
@@ -36,7 +40,30 @@ export interface OpContext {
   newId: (prefix: string) => string;
 }
 
-export function logActivity(ctx: OpContext, type: ActivityEvent['type'], message: string, related?: EntityRef) {
+/** The human reference of a record: order / trip reference, fleet number, or name. */
+export function referenceOf(records: FleetRecords, ref: EntityRef | undefined): string | undefined {
+  if (!ref) return undefined;
+  switch (ref.kind) {
+    case 'order':
+      return records.orders.find((o) => o.id === ref.id)?.reference;
+    case 'trip':
+      return records.trips.find((t) => t.id === ref.id)?.reference;
+    case 'vehicle':
+      return records.vehicles.find((v) => v.id === ref.id)?.fleetNumber;
+    case 'driver': {
+      const d = records.drivers.find((x) => x.id === ref.id);
+      return d ? `${d.firstName} ${d.lastName}` : undefined;
+    }
+    case 'client':
+      return records.clients.find((c) => c.id === ref.id)?.name;
+  }
+}
+
+/**
+ * Appends an audit / activity record: who (actor), when (now), what (type and
+ * message), which record (related + its human reference) and optional details.
+ */
+export function logActivity(ctx: OpContext, type: ActivityEvent['type'], message: string, related?: EntityRef, details?: string[]) {
   ctx.records.activity.push({
     id: ctx.newId('ac'),
     type,
@@ -45,6 +72,8 @@ export function logActivity(ctx: OpContext, type: ActivityEvent['type'], message
     actorRole: ctx.actor.role,
     occurredAt: ctx.now.toISOString(),
     related,
+    reference: referenceOf(ctx.records, related),
+    details: details?.length ? details : undefined,
   });
 }
 

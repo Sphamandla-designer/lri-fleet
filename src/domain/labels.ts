@@ -63,6 +63,7 @@ export const orderStatusMeta: Record<OrderStatus, Meta> = {
   in_progress: { label: 'In progress', tone: 'info' },
   partially_fulfilled: { label: 'Partially fulfilled', tone: 'warning' },
   delivered: { label: 'Delivered', tone: 'success' },
+  closed_short: { label: 'Closed short', tone: 'warning' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
@@ -156,7 +157,9 @@ export const SA_PROVINCES = [
 ] as const;
 
 /** "22 pallets", "1 reel" */
-export function formatQuantity(quantity: number, unit: CargoUnit): string {
-  const label = cargoUnitLabel[unit].toLowerCase();
+export function formatQuantity(quantity: number, unit: CargoUnit | ''): string {
+  // Drafts may not have a unit yet.
+  if (!cargoUnitLabel[unit as CargoUnit]) return String(quantity);
+  const label = cargoUnitLabel[unit as CargoUnit].toLowerCase();
   return `${quantity} ${quantity === 1 ? label.replace(/s$/, '') : label}`;
 }

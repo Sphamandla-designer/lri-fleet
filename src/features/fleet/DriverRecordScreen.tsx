@@ -1,12 +1,15 @@
-import { Pencil, SearchX } from 'lucide-react';
+import { IdCard, Pencil, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { paths } from '@/app/paths';
 import { QueryBoundary } from '@/components/data/QueryBoundary';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, ButtonLink, Card, CardHeader, ChoiceGroup, Dialog, EmptyState, Notice, Select, SkeletonList, StatusChip, TextField } from '@/components/ui';
-import { expiryStatus, requiresPrdp } from '@/domain/compliance';
+import { expiryStatus } from '@/domain/compliance';
+import { canEditDriverCompliance, PRDP_CATEGORY_LABEL } from '@/domain/fleet';
 import { validateDriverUpdate, type DriverUpdateInput, type ManagedDriverStatus } from '@/domain/fleet';
+import { DriverLicenceForm } from './DriverLicenceForm';
+import { HistoryList } from '../ops/HistoryList';
 import { driverStatusMeta, licenceCodeLabel } from '@/domain/labels';
 import type { Driver } from '@/domain/types';
 import { useNow } from '@/hooks/useNow';
@@ -51,9 +54,9 @@ export function DriverRecordScreen() {
   );
 }
 
-function Expiry({ iso, now }: { iso?: string; now: Date }) {
+function Expiry({ iso, now, warnDays }: { iso?: string; now: Date; warnDays: number }) {
   if (!iso) return undefined;
-  const s = expiryStatus(iso, now);
+  const s = expiryStatus(iso, now, warnDays);
   return (
     <span className={styles.inline}>
       {formatDate(iso)} <StatusChip tone={s.tone}>{s.label}</StatusChip>
@@ -63,11 +66,14 @@ function Expiry({ iso, now }: { iso?: string; now: Date }) {
 
 function DriverDetail({ data, driver: x, back }: { data: OpsData; driver: Driver; back: { to: string; label: string } }) {
   const now = useNow();
+  const user = useSessionUser();
   const [open, setOpen] = useState(false);
+  const [licenceOpen, setLicenceOpen] = useState(false);
+  const warnDays = data.compliance.documentWarningDays;
   const meta = driverStatusMeta[x.status];
   const trips = data.trips.filter((t) => t.driverId === x.id);
   const vehicle = x.assignedVehicleId ? data.vehicleById.get(x.assignedVehicleId) : undefined;
-  const pdpNeeded = vehicle ? requiresPrdp(vehicle.type) : true;
+  const pdpNeeded = vehicle ? data.compliance.prdpRequired[vehicle.type] : true;
   return (
     <>
       <PageHeader
@@ -89,7 +95,7 @@ function DriverDetail({ data, driver: x, back }: { data: OpsData; driver: Driver
         <div className={styles.stack}>
           {!x.pdpExpiry && pdpNeeded && (
             <Notice tone="warning" title="No PrDP on record">
-              This driver can only be dispatched on light delivery vehicles until a professional driving permit is recorded.
+              Under the current compliance rules, this driver can only be dispatched on vehicle types that don’t require a PrDP.
             </Notice>
           )}
           <Card as="section" aria-labelledby="driver-trips">
@@ -118,16 +124,43 @@ function DriverDetail({ data, driver: x, back }: { data: OpsData; driver: Driver
               items={[
                 ['Licence code', licenceCodeLabel[x.licenceCode]],
                 ['Licence number', x.licenceNumber],
-                ['Licence expiry', <Expiry iso={x.licenceExpiry} now={now} />],
-                ['PrDP expiry', x.pdpExpiry ? <Expiry iso={x.pdpExpiry} now={now} /> : undefined, 'Not on record'],
+                ['Licence expiry', <Expiry iso={x.licenceExpiry} now={now} warnDays={warnDays} />],
+                ['PrDP', x.pdpExpiry ? (x.pdpCategories?.length ? x.pdpCategories.map((c) => PRDP_CATEGORY_LABEL[c]).join(', ') : 'Held') : undefined, 'Not on record'],
+                ['PrDP number', x.pdpExpiry ? x.pdpNumber : undefined, x.pdpExpiry ? 'Not recorded' : '—'],
+                ['PrDP expiry', x.pdpExpiry ? <Expiry iso={x.pdpExpiry} now={now} warnDays={warnDays} /> : undefined, '—'],
               ]}
             />
-            <p className={styles.muted} style={{ marginTop: 12 }}>
-              Licence and permit details are updated by LRI administration (not editable in this prototype).
-            </p>
+            {canEditDriverCompliance(user) && (
+              <div style={{ marginTop: 12 }}>
+                <Button variant="secondary" icon={<IdCard size={18} aria-hidden="true" />} onClick={() => setLicenceOpen(true)}>
+                  Edit licence and PrDP
+                </Button>
+              </div>
+            )}
+          </Card>
+          <Card as="section" aria-labelledby="driver-changes">
+            <CardHeader title="Licence change history" titleId="driver-changes" count={x.changeHistory?.length ?? 0} />
+            {x.changeHistory?.length ? (
+              <HistoryList
+                label="Licence change history"
+                items={[...x.changeHistory].reverse().map((h, i) => ({
+                  key: `${h.at}-${i}`,
+                  title: h.changes.map((c) => c.label).join(', '),
+                  at: h.at,
+                  by: `${h.by.name} (${h.by.role})`,
+                  note: h.note,
+                  changes: h.changes,
+                }))}
+              />
+            ) : (
+              <p className={styles.muted}>No changes recorded in this prototype yet.</p>
+            )}
           </Card>
         </div>
       </div>
+      <Dialog open={licenceOpen} onClose={() => setLicenceOpen(false)} title={`Licence and PrDP — ${driverName(x)}`}>
+        {licenceOpen && <DriverLicenceForm driver={x} onDone={() => setLicenceOpen(false)} />}
+      </Dialog>
       <Dialog open={open} onClose={() => setOpen(false)} title={`Edit ${driverName(x)}`}>
         <DriverForm data={data} driver={x} onDone={() => setOpen(false)} />
       </Dialog>

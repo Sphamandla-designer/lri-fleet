@@ -19,4 +19,6 @@ export const paths = {
   vehicle: (id: string) => `${MANAGER_BASE}/fleet/${id}`,
   drivers: `${MANAGER_BASE}/more/drivers`,
   driver: (id: string) => `${MANAGER_BASE}/more/drivers/${id}`,
+  compliance: `${MANAGER_BASE}/more/compliance`,
+  audit: `${MANAGER_BASE}/more/audit`,
 };
