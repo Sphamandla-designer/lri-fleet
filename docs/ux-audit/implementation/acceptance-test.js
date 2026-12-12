@@ -114,8 +114,8 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
   {
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 });
     await boot(p); await p.click('button:has-text("Get started")');
-    const hdr = await p.locator('.auth-hdr').boundingBox();
-    check('4.1', 'Auth header (no hero photo) is ≤30% of a 360×740 screen', hdr.height <= 222 && !(await p.locator('.auth-hdr [style*="f4956dc8"]').count()), `${Math.round(hdr.height)} px`);
+    const hdr = await p.locator('.auth-hero').boundingBox();
+    check('UI', 'Sign-in keeps the truck photo header (restored design)', hdr.height >= 250, `${Math.round(hdr.height)} px`);
     await p.setViewportSize({ width: 360, height: 440 }); await p.waitForTimeout(300);
     await p.focus('#lri-id'); await p.waitForTimeout(200);
     const f = await p.locator('#lri-id').boundingBox(), btn = await p.locator('button[type=submit]').boundingBox();
@@ -125,8 +125,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await p.fill('#lri-id', 'LRI-12'); await p.click('button[type=submit]');
     await p.waitForSelector('.sms');
     check('4.1', 'Active ID continues straight to the code (no confirm step)', !(await p.locator('text=Is this you?').count()));
-    const knob = await p.evaluate(() => Array.from(document.querySelectorAll('.auth-form button')).some(b => b.querySelector('span[style*="border-radius: 28px"]')));
-    check('4.1', 'No swipe-knob look on tap buttons', !knob);
+    check('UI', 'Primary buttons keep the arrow-pill style', await p.locator('.auth-form button.cta .cta-k').count() === 1);
     await c.close();
   }
 
@@ -134,15 +133,15 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
   {
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 });
     await boot(p); await signIn(p);
-    const hh = await p.locator('[data-screen-label="Home"] .hdr').boundingBox();
-    check('4.2', 'Compact header under 120 px, no photo', hh.height < 120 && !(await p.locator('[data-screen-label="Home"] [style*="f4956dc8"]').count()), `${Math.round(hh.height)} px`);
+    const hh = await p.locator('[data-screen-label="Home"] .hero').boundingBox();
+    check('UI', 'Home keeps the photo header with greeting, bell and search (restored design)', hh.height >= 240 && await p.locator('.hero-search input').count() === 1 && await p.locator('.nav').evaluate(n => getComputedStyle(n).borderRadius === '34px'), `${Math.round(hh.height)} px`);
     const navTop = (await p.locator('.nav').boundingBox()).y;
-    const full = await p.$$eval('button.jobcard', (els, navTop) => els.filter(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= navTop; }).length, navTop);
-    check('4.2', 'At least 2 full job cards visible at 360×740', full >= 2, `${full} full cards`);
+    const full = await p.$$eval('button.jobcard', (els, navTop) => els.filter(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top + 140 <= navTop; }).length, navTop);
+    check('4.2', 'First job card (ref, route, customer, times) visible without scrolling at 360×740', full >= 1, `${full} cards with their top 140 px visible`);
     await scan(p, 'home-360'); await shot(p, 'home-360x740');
     const card = await p.locator('button.jobcard').first().innerText();
-    const order = ['Germiston → Mbombela', 'Lowveld Agri Co-op', 'Collect', 'Deliver', '330 km', 'Tautliner', '18 pallets bagged fertiliser', '18 t', 'TRP-1211'].map(s => card.indexOf(s));
-    check('4.2', 'Card order: route, customer, collect, delivery, distance, truck, cargo + weight, TRP ref', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), card.replace(/\n/g, ' | '));
+    const order = ['TRP-1211', 'Germiston → Mbombela', 'Lowveld Agri Co-op', 'Collect', 'Deliver', '330 km', 'Tautliner', '18 pallets bagged fertiliser', '18 t'].map(s => card.indexOf(s));
+    check('4.2', 'Card shows ref, route, customer, collect, delivery, distance, truck, cargo + weight', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), card.replace(/\n/g, ' | '));
     check('4.2', 'Count line "3 for your truck · 5 open" and "Updated … ago"', /3 for your truck · 5 open\s+Updated \d+ min ago|3 for your truck · 5 open\s+Updated just now/.test(await p.locator('.sec-hd .grow').first().innerText()));
     check('4.2', '"My truck only" filter is on by default', (await p.locator('button.opt:has-text("My truck only")').getAttribute('aria-pressed')) === 'true' && await p.locator('button.jobcard').count() === 3);
     await p.click('button.opt:has-text("My truck only")'); await p.waitForTimeout(200);
@@ -155,7 +154,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     check('7', 'Not-for-your-truck cards keep full text contrast (no opacity dimming)', op.length && op.every(o => o === '1'), `opacity ${op.join(',')}`);
     check('4.2', 'Eligible-first sort', sorted.join() === 'false,false,false,true,true', `${all} cards`);
     await p.click('button.opt:has-text("Tomorrow")'); await p.waitForTimeout(200);
-    const tom = await p.$$eval('button.jobcard .jc-times', els => els.map(e => e.innerText.split('\n')[1]));
+    const tom = await p.$$eval('button.jobcard .tags', els => els.map(e => e.children[0].innerText.replace(/^Collect /, '')));
     check('4.2', '"Tomorrow" filter', tom.length > 0 && tom.every(t => /^Tomorrow/.test(t)), tom.join(' / '));
     await p.click('button.opt:has-text("Tomorrow")'); await p.click('button.opt:has-text("My truck only")');
     // pull to refresh (touch) and the refresh button
@@ -229,13 +228,13 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(400);
     await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")');
     await p.waitForTimeout(1200);
-    const toastBox = await p.locator('.toast').boundingBox(), dockBox = await p.locator('.dock button').boundingBox(), hdrBox = await p.locator('[data-screen-label="Job"] .hdr').boundingBox();
+    const toastBox = await p.locator('.toast').boundingBox(), dockBox = await p.locator('.dock button').boundingBox(), hdrBox = await p.locator('[data-screen-label="Job"] .hero').boundingBox();
     check('7', 'Toast sits above the action area and clear of the header', toastBox && toastBox.y + toastBox.height <= dockBox.y && toastBox.y >= hdrBox.y + hdrBox.height, toastBox ? `toast ${Math.round(toastBox.y)}–${Math.round(toastBox.y + toastBox.height)}, button ${Math.round(dockBox.y)}` : 'no toast');
     await shot(p, 'claimed-toast');
     const det = await p.locator('[data-screen-label="Job"]').innerText();
     check('4.3', 'Claimed: "Directions to collection: LRI Depot, Germiston" with origin coordinates', /Directions to collection: LRI Depot, Germiston/.test(det) && /destination=-26\.2309,28\.1772/.test(await p.locator('a:has-text("Directions to collection")').getAttribute('href')));
     check('4.3', 'Stops labelled Collection (with time) and Delivery (with window)', /Collection\s+LRI Depot, Germiston\s+Collect (Today|Tomorrow) \d\d:\d\d–\d\d:\d\d/.test(det) && /Delivery\s+Lowveld Agri Co-op warehouse[\s\S]*Deliver (Today|Tomorrow) \d\d:\d\d–\d\d:\d\d/.test(det));
-    check('4.3', 'Progress shows only on the driver\'s own job', /Step 2 of 6 · Claimed/.test(det));
+    check('4.3', 'Progress shows only on the driver\'s own job', await p.locator('[data-screen-label="Job"] ol.steps[aria-label="Step 2 of 6 · Claimed"] li.cur:has-text("Claimed")').count() === 1);
     check('5', 'SOS on active job detail (red, ≥56×56)', await (async () => { const bb = await p.locator('[data-screen-label="Job"] .sos-btn').boundingBox(); return bb && bb.height >= 56 && bb.width >= 56; })());
     // map preview falls back to plain when tiles fail (they are blocked in this sandbox)
     check('4.3', 'Route preview falls back to plain when the map fails', !(await p.locator('.mini-map').count()));
