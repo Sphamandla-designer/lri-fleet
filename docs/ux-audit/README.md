@@ -6,6 +6,8 @@ is: sign in → find job → claim → start → drive → arrive → client sig
 → history, plus profile and notifications.
 The older React app in `src/` was not changed.
 
+> **Follow-up:** the implementation brief that came after this audit is covered in [IMPLEMENTATION.md](IMPLEMENTATION.md): changelog by phase, acceptance results, contrast ratios and open questions for LRI.
+
 **Method:** a heuristic evaluation by one reviewer (Nielsen's 10 heuristics with 0–4
 severity, Laws of UX, Cooper's excise and posture analysis, and WCAG 2.2). It also checked
 the driver-specific guidance listed under Sources. Every finding below was reproduced in a
