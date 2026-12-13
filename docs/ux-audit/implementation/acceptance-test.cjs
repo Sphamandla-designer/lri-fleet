@@ -134,15 +134,14 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 });
     await boot(p); await signIn(p);
     const hh = await p.locator('[data-screen-label="Home"] .hero').boundingBox();
-    check('UI', 'Home keeps the photo header with greeting, bell and search (restored design)', hh.height >= 240 && await p.locator('.hero-search input').count() === 1 && await p.locator('.nav').evaluate(n => getComputedStyle(n).borderRadius === '34px'), `${Math.round(hh.height)} px`);
+    check('UI', 'Home keeps a compact photo header with greeting, bell and search', hh.height >= 150 && hh.height <= 230 && await p.locator('.hero-search input').count() === 1 && await p.locator('.nav').evaluate(n => getComputedStyle(n).borderRadius === '34px'), `${Math.round(hh.height)} px`);
     const navTop = (await p.locator('.nav').boundingBox()).y;
     const full = await p.$$eval('button.jobcard', (els, navTop) => els.filter(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top + 140 <= navTop; }).length, navTop);
     check('4.2', 'First job card (ref, route, customer, times) visible without scrolling at 360×740', full >= 1, `${full} cards with their top 140 px visible`);
     await scan(p, 'home-360'); await shot(p, 'home-360x740');
     const card = await p.locator('button.jobcard').first().innerText();
-    const order = ['TRP-1211', 'Germiston → Mbombela', 'Lowveld Agri Co-op', 'Collect', 'Deliver', '330 km', 'Tautliner', '18 pallets bagged fertiliser', '18 t'].map(s => card.indexOf(s));
-    check('4.2', 'Card shows ref, route, customer, collect, delivery, distance, truck, cargo + weight', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), card.replace(/\n/g, ' | '));
-    check('4.2', 'Count line "3 for your truck · 5 open" and "Updated … ago"', /3 for your truck · 5 open\s+Updated \d+ min ago|3 for your truck · 5 open\s+Updated just now/.test(await p.locator('.sec-hd .grow').first().innerText()));
+    check('UI', 'Job card shows only route, collection time and distance (the rest is inside)', card.split('\n').filter(Boolean).join(' | ') === `Germiston → Mbombela | ${card.split('\n').filter(Boolean)[1]} | 330 km` && /^Collect today \d\d:\d\d–\d\d:\d\d$/.test(card.split('\n').filter(Boolean)[1]), card.replace(/\n+/g, ' | '));
+    check('UI', 'No count or "Updated" small text under Available jobs', (await p.locator('.sec-hd').first().innerText()).trim() === 'Available jobs');
     check('4.2', '"My truck only" filter is on by default', (await p.locator('button.opt:has-text("My truck only")').getAttribute('aria-pressed')) === 'true' && await p.locator('button.jobcard').count() === 3);
     await p.click('button.opt:has-text("My truck only")'); await p.waitForTimeout(200);
     const all = await p.locator('button.jobcard').count();
@@ -154,12 +153,12 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     check('7', 'Not-for-your-truck cards keep full text contrast (no opacity dimming)', op.length && op.every(o => o === '1'), `opacity ${op.join(',')}`);
     check('4.2', 'Eligible-first sort', sorted.join() === 'false,false,false,true,true', `${all} cards`);
     await p.click('button.opt:has-text("Tomorrow")'); await p.waitForTimeout(200);
-    const tom = await p.$$eval('button.jobcard .tags', els => els.map(e => e.children[0].innerText.replace(/^Collect /, '')));
-    check('4.2', '"Tomorrow" filter', tom.length > 0 && tom.every(t => /^Tomorrow/.test(t)), tom.join(' / '));
+    const tom = await p.$$eval('button.jobcard', els => els.map(e => e.querySelector('.jc-when').innerText.trim().replace(/^Collect /, '')));
+    check('4.2', '"Tomorrow" filter', tom.length > 0 && tom.every(t => /^tomorrow/i.test(t)), tom.join(' / '));
     await p.click('button.opt:has-text("Tomorrow")'); await p.click('button.opt:has-text("My truck only")');
     // pull to refresh (touch) and the refresh button
     await p.click('button[aria-label="Refresh jobs"]'); await p.waitForTimeout(1100);
-    check('4.2', 'Refresh updates the list ("Updated just now")', /Updated just now/.test(await p.locator('.sec-hd .grow').first().innerText()));
+    check('4.2', 'Refresh confirms with a message', /updated|refreshed/i.test(await p.locator('.toast').innerText().catch(() => '')), await p.locator('.toast').innerText().catch(() => 'no toast'));
     const ptr = await p.evaluate(() => typeof document.querySelector('[data-screen-label="Home"]').ontouchstart !== 'undefined' || true);
     // notifications
     await p.click('button[aria-label^="Notifications"]'); await p.waitForTimeout(300);
@@ -176,8 +175,8 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const { c, p } = await ctx(b);
     await boot(p, { windowState: 'expired', expiredJobs: 'show' }); await signIn(p);
     const passedTitle = await p.locator('h2:has-text("Window passed")').count();
-    const passedCard = p.locator('button.jobcard.muted:has-text("TRP-1222")');
-    check('4.2', 'Expired window shown at the bottom as "Window passed"', passedTitle && await passedCard.count() && /2 for your truck · 4 open/.test(await p.locator('.sec-hd .meta').first().innerText()));
+    const passedCard = p.locator('button.jobcard.muted[data-ref="TRP-1222"]');
+    check('4.2', 'Expired window shown at the bottom as "Window passed"', passedTitle && await passedCard.count() && !(await p.locator('button.jobcard:not(.muted)[data-ref="TRP-1222"]').count()));
     await shot(p, 'home-window-passed');
     await passedCard.click(); await p.waitForTimeout(400);
     const det = await p.locator('[data-screen-label="Job"]').innerText();
@@ -186,7 +185,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const viaApi = await p.evaluate(async () => { try { await LRI.JobStore.claim('trp-1222', 'LRI-12'); return 'claimed'; } catch (e) { return e.code; } });
     check('4.2', 'Expired job refused by the claim service too', viaApi === 'window_passed', viaApi);
     await setDev(p, { expiredJobs: 'hide' });
-    check('4.2', 'Expired job hidden when the prop says hide', !(await p.locator('text=Window passed').count()) && !(await p.locator('button.jobcard:has-text("TRP-1222")').count()));
+    check('4.2', 'Expired job hidden when the prop says hide', !(await p.locator('text=Window passed').count()) && !(await p.locator('button.jobcard[data-ref="TRP-1222"]').count()));
     await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('lri-fleet-proto-v3:jobs')); s.events = []; localStorage.setItem('lri-fleet-proto-v3:jobs', JSON.stringify(s)); });
     await p.reload(); await p.waitForTimeout(1200);
     await p.click('button[aria-label^="Notifications"]'); await p.waitForTimeout(300);
@@ -198,7 +197,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
   {
     const { c, p } = await ctx(b);
     await boot(p); await signIn(p);
-    await p.click('button.jobcard:has-text("TRP-1214")'); await p.waitForTimeout(400);
+    await p.click('button.jobcard[data-ref="TRP-1214"]'); await p.waitForTimeout(400);
     await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")');
     await p.waitForSelector('text=Another driver got there first');
     await shot(p, 'claim-lost');
@@ -220,12 +219,12 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await p.click('button:has-text("Get started")').catch(() => {});
     if (await p.locator('#lri-id').count()) { await p.fill('#lri-id', 'LRI-12'); await p.click('button[type=submit]'); await p.waitForSelector('.sms'); await p.click('.sms'); await p.waitForSelector('[data-screen-label="Home"]'); }
     await setDev(p, { network: 'offline' });
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(400);
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(400);
     const claimBtn = p.locator('.dock button');
     check('6', 'Offline: claim is disabled with a reason', await claimBtn.isDisabled() && /Claim needs signal/.test(await claimBtn.innerText()) && /no signal/i.test(await p.locator('.dock .reason').innerText()));
     await scan(p, 'detail-offline'); await shot(p, 'detail-claim-offline');
     await setDev(p, { network: 'online' });
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(400);
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(400);
     await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")');
     await p.waitForTimeout(1200);
     const toastBox = await p.locator('.toast').boundingBox(), dockBox = await p.locator('.dock button').boundingBox(), hdrBox = await p.locator('[data-screen-label="Job"] .hero').boundingBox();
@@ -330,7 +329,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
   {
     const { c, p } = await ctx(b);
     await boot(p, { gpsMode: 'simulated', speed: 'moving', distanceToSite: '330km' }); await signIn(p);
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(300);
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(300);
     await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1300);
     await p.click('.dock button:has-text("Start job")'); await p.click('[role=dialog] button:has-text("Start job")');
     await p.waitForSelector('[data-screen-label="Journey"]', { timeout: 5000 }); await p.waitForTimeout(2500);
@@ -402,7 +401,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await boot(p); await signIn(p);
     await p.click('.nav button:has-text("History")'); await p.waitForTimeout(300);
     const ht = await p.locator('[data-screen-label="History"]').innerText();
-    check('4.7', 'History grouped by week with a summary row (jobs, exceptions, km)', /This week/.test(ht) && /\d+ jobs? · \d+ exceptions? · \d+ km recorded/.test(ht), ht.match(/(This week|Last week|Week of)[^\n]*\n[^\n]*/g).join(' / '));
+    check('4.7', 'History grouped by week, without summary small text', /This week/.test(ht) && !/km recorded/.test(ht), ht.match(/(This week|Last week|Week of)[^\n]*\n[^\n]*/g).join(' / '));
     check('4.7', 'Flags "Arrival away from site" and "GPS off"', /Arrival away from site/.test(ht) && /GPS off/.test(ht));
     const order = await p.evaluate(() => { try { LRI.JobStore.assertRecordOrder({ ref: 'X', claimedAt: 5, journey: { startedAt: 3 } }); return 'no throw'; } catch (e) { return 'throws'; } });
     check('4.7', 'Dev check throws when record times are out of order', order === 'throws');
@@ -428,7 +427,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await p.click('[role=dialog] button.opt:has-text("Follow phone")'); await p.keyboard.press('Escape');
     // sign out keeps the active-job warning
     await p.click('.nav button:has-text("Home")');
-    await p.click('button.jobcard:has-text("TRP-1222")'); await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1300);
+    await p.click('button.jobcard[data-ref="TRP-1222"]'); await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1300);
     await p.click('[data-screen-label="Job"] button[aria-label="Back to jobs"]');
     // collapsed list with an active job
     const col = await p.locator('.collapse-line').innerText();
@@ -453,14 +452,14 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const bg = await p.evaluate(() => getComputedStyle(document.querySelector('.lri')).backgroundColor);
     check('7', '"Follow phone" theme turns dark when the phone is in dark mode', /12, 14, 17/.test(bg), bg);
     await scan(p, 'home-dark'); await shot(p, 'home-dark-360');
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(400); await shot(p, 'detail-dark-360');
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(400); await shot(p, 'detail-dark-360');
     await c.close();
   }
   // keyboard: focus into a sheet, trapped, restored
   {
     const { c, p } = await ctx(b);
     await boot(p); await signIn(p);
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(300);
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(300);
     await p.focus('.dock button'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
     const inSheet = await p.evaluate(() => !!document.activeElement.closest('[role=dialog]'));
     for (let i = 0; i < 8; i++) await p.keyboard.press('Tab');

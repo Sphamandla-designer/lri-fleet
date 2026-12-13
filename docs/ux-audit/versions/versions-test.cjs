@@ -8,14 +8,14 @@ const EXPECT = {
   'First day, just activated': ['Home', /New to LRI Fleet\?/, /Bongani/],
   'Returning driver, signed out': ['Welcome', /Welcome back, Sipho/, /Continue as Sipho/],
   'Account not active': ['Welcome', /Welcome back, Mandla/, /Continue as Mandla/],
-  'Signed in, looking for work': ['Home', /Available jobs/, /TRP-1211/],
+  'Signed in, looking for work': ['Home', /Available jobs/, /Germiston → Mbombela/],
   'Quiet day, no jobs': ['Home', /No jobs/i, /Sipho/],
   'No signal': ['Home', /offline|no signal/i, /Sipho/],
   'Job claimed, not started': ['Home', /TRP-1211/, /Start/i],
   'On the road': ['Journey', /Lowveld Agri Co-op/, /km to go/],
-  'Arrived, needs sign-off': ['Sign-off', /What happened\?/, /TRP-1211/],
-  'Sign-off half done': ['Sign-off', /draft/i, /TRP-1211/],
-  'Just finished a delivery': ['Home', /Recently done|Delivered/, /TRP-1211/],
+  'Arrived, needs sign-off': ['Sign-off', /What happened\?/, /Germiston → Mbombela/],
+  'Sign-off half done': ['Sign-off', /draft/i, /Germiston → Mbombela/],
+  'Just finished a delivery': ['Home', /Recently done|Delivered/, /Germiston → Richards Bay/],
   'Finished with no signal': ['Home', /4 updates are saved on this phone/, /Sipho/],
 };
 (async () => {

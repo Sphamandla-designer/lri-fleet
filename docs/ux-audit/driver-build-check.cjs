@@ -18,7 +18,7 @@ const APP = 'file://' + path.resolve(__dirname, '../../LRI Fleet Driver.html');
     await p.waitForSelector('.sms'); await p.click('.sms'); await p.waitForSelector('[data-screen-label="Home"]', { timeout: 8000 });
     ok(`${tag}: sign in reaches Home`, true);
     await p.waitForTimeout(800); await p.screenshot({ path: path.join(require('os').tmpdir(), `driver-home-${vp.width}.png`) });
-    await p.click('button.jobcard:has-text("TRP-1211")'); await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1500);
+    await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1500);
     ok(`${tag}: claim works`, /Start job/.test(await p.locator('.dock').innerText()));
     await p.click('[data-screen-label="Job"] .ghost-btn'); await p.click('nav button:has-text("Profile")'); await p.waitForTimeout(300);
     for (let i = 0; i < 6; i++) await p.click('text=Version 3.0.0');

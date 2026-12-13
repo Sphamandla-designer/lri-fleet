@@ -82,14 +82,14 @@ The script needs Node and Playwright with Chromium. It writes screenshots and `r
 - **New props:** `network` (online, offline, flaky) and `distanceToSite`.
 
 ### Phase 3: finding jobs
-- **Header:** the truck-photo header with avatar, greeting, Driver ID, notifications and the search bar (restored, see "Visual design restored" below).
-- **Job card:** TRP reference, then box icon with route ("Germiston → Mbombela") and customer, then Collect window, Deliver window, distance and truck body as grey tags, then cargo · weight.
+- **Header:** a compact truck-photo header: avatar, "Good afternoon" over the first name, notifications, and the search bar 20 px below. The Driver ID lives on Profile, not here.
+- **Job card:** three lines only: route ("Germiston → Mbombela"), collection time ("Collect today 13:00–15:00") and distance ("330 km"), plus a chip only when it changes the decision (incentive, "Not for your truck"). Reference, customer, delivery window, truck body and cargo are on the job detail one tap away.
   - New field `collectionWindow`.
   - New field `incentive`, empty in the seed data; it shows as a chip only when set.
 - **Eligibility chip** ("Needs a flatbed") is a neutral grey outline. Cards for another truck keep full-contrast text with a dashed outline instead of being faded.
   - The eligible-first sort is kept.
-  - The count reads "3 for your truck · 5 open", with "Updated 2 min ago" on the line below.
-- **Refreshing:** pull to refresh on touch, plus a refresh button.
+  - The section header is just "Available jobs". The count and "Updated … ago" lines were removed: the cards themselves show how many there are.
+- **Refreshing:** pull to refresh on touch, plus a refresh button; a "Job list updated" toast confirms it.
 - **Filter chips:** "My truck only" (on by default), "Today" and "Tomorrow". When filters hide everything, an empty state offers "Show all jobs".
 - **With an active job,** the list collapses to "4 jobs open: finish TRP-1222 to claim another". It can be expanded; the cards then show dashed outlines and "Finish TRP-1222 first".
 - **Lost claim race:** "See similar jobs" lists the same truck and nearest dates. Close is also offered.
@@ -167,16 +167,16 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.1 | Driver ID field and Send code stay visible with a 300 px keyboard (360×440 visible) | Pass | Pass | field 178, button bottom 365 |
 | 4.1 | Active ID continues straight to the code (no confirm step) | Pass | Pass |  |
 | UI | Primary buttons keep the arrow-pill style | Pass | Pass |  |
-| UI | Home keeps the photo header with greeting, bell and search (restored design) | Pass | Pass | 250 px |
-| 4.2 | First job card (ref, route, customer, times) visible without scrolling at 360×740 | Pass | Pass | 1 cards with their top 140 px visible |
-| 4.2 | Card shows ref, route, customer, collect, delivery, distance, truck, cargo + weight | Pass | Pass | TRP-1211 / Germiston → Mbombela / Lowveld Agri Co-op / Collect Today 23:30–01:30 / Deliver Tomorrow… |
-| 4.2 | Count line "3 for your truck · 5 open" and "Updated … ago" | Pass | Pass |  |
+| UI | Home keeps a compact photo header with greeting, bell and search | Pass | Pass | 165 px |
+| 4.2 | First job card (ref, route, customer, times) visible without scrolling at 360×740 | Pass | Pass | 2 cards with their top 140 px visible |
+| UI | Job card shows only route, collection time and distance (the rest is inside) | Pass | Pass | Germiston → Mbombela / Collect today 13:00–15:00 / 330 km |
+| UI | No count or "Updated" small text under Available jobs | Pass | Pass |  |
 | 4.2 | "My truck only" filter is on by default | Pass | Pass |  |
 | 4.2 | Eligibility chip is a neutral outline (not amber); no amber on available cards | Pass | Pass | chip t-grey |
 | 7 | Not-for-your-truck cards keep full text contrast (no opacity dimming) | Pass | Pass | opacity 1,1 |
 | 4.2 | Eligible-first sort | Pass | Pass | 5 cards |
-| 4.2 | "Tomorrow" filter | Pass | Pass | Tomorrow 04:00–05:00 / Tomorrow 10:00–11:00 |
-| 4.2 | Refresh updates the list ("Updated just now") | Pass | Pass |  |
+| 4.2 | "Tomorrow" filter | Pass | Pass | tomorrow 04:00–05:00 / tomorrow 10:00–11:00 |
+| 4.2 | Refresh confirms with a message | Pass | Pass | Job list updated |
 | 4.2 | Notifications show type labels and "Mark all read" | Pass | Pass |  |
 | 4.2 | Mark all read clears the badge | Pass | Pass |  |
 | 4.2 | Expired window shown at the bottom as "Window passed" | Pass | Pass |  |
@@ -184,7 +184,7 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.2 | Expired job refused by the claim service too | Pass | Pass | window_passed |
 | 4.2 | Expired job hidden when the prop says hide | Pass | Pass |  |
 | 4.2 | Notifications empty state | Pass | Pass |  |
-| 4.3 | Lost claim offers "See similar jobs" (same truck, nearest dates) and Close | Pass | Pass | Similar jobs /  / Same truck, nearest dates. /  / Today / 330 km / Germiston → Mbombela / Lowveld A… |
+| 4.3 | Lost claim offers "See similar jobs" (same truck, nearest dates) and Close | Pass | Pass | Similar jobs /  / Same truck, nearest dates. /  / Today / 330 km / Germiston → Mbombela / Lowveld Agri Co-o… |
 | 6 | Offline sign-in says what happened and what to do | Pass | Pass | No signal. Move to better signal, then try again. |
 | 6 | Offline: claim is disabled with a reason | Pass | Pass |  |
 | 7 | Toast sits above the action area and clear of the header | Pass | Pass | toast 840–886, button 906 |
@@ -196,7 +196,7 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.4 | GPS failure offers only "Try again" and "Start without GPS" | Pass | Pass |  |
 | 4.4 | Starting without GPS is impossible without a reason | Pass | Pass |  |
 | 4.4 | "Other" needs text | Pass | Pass |  |
-| 4.4 | GPS chip "GPS off"; distance falls back to the planned distance | Pass | Pass |  Leaflet / © OpenStreetMap © CARTO / GPS off / SOS / GPS is off for this job / The planned distance… |
+| 4.4 | GPS chip "GPS off"; distance falls back to the planned distance | Pass | Pass |  Leaflet / © OpenStreetMap © CARTO / GPS off / SOS / GPS is off for this job / The planned distance is used… |
 | 4.4 | "Simulated GPS" appears on no driver screen | Pass | Pass |  |
 | 4.5 | Away from site / no position: "Not at site yet" + "I'm at the site" | Pass | Pass |  |
 | 4.5 | Override sheet explains there is no position and needs a reason | Pass | Pass |  |
@@ -216,14 +216,14 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.4 | Job marked "GPS off" with the start reason | Pass | Pass |  |
 | 4.7 | Finished record: "Call site contact" is a text link | Pass | Pass |  |
 | 4.5 | Arrival records the time (device time) | Pass | Pass |  |
-| 4.4 | Journey shows destination, distance left, elapsed time and the delivery window with On time | Pass | Pass |  Leaflet / © OpenStreetMap © CARTO / Recording · ±11 m / SOS / Delivering TRP-1211 to / Lowveld Agr… |
+| 4.4 | Journey shows destination, distance left, elapsed time and the delivery window with On time | Pass | Pass |  Leaflet / © OpenStreetMap © CARTO / Recording · ±7 m / SOS / Delivering TRP-1211 to / Lowveld Agri Co-op /… |
 | 4.4 | GPS chip "Recording · ±X m" when moving | Pass | Pass |  |
 | 4.4 | "Simulated GPS" appears on no driver screen | Pass | Pass |  |
 | 7 | Journey figures ≥28 px | Pass | Pass | 32px |
 | 4.4 | Driving mode has fewer than 10 elements | Pass | Pass | 9 elements (incl. lock note) |
-| 4.4 | SOS, Navigate and Call site are ≥56×56 | Pass | Pass | [[".sos-btn",69,56],[".jr-actions a.tool",66,66],[".jr-actions button.tool",66,66],[".jr-dest-btn",… |
+| 4.4 | SOS, Navigate and Call site are ≥56×56 | Pass | Pass | [[".sos-btn",69,56],[".jr-actions a.tool",66,66],[".jr-actions button.tool",66,66],[".jr-dest-btn",408,59]] |
 | 4.4 | Moving: only SOS, Navigate and arrival work; others greyed "Available when parked" | Pass | Pass |  |
-| 5 | SOS: full screen, 112 / SAPS 10111 / Ambulance 10177 / fleet desk, location and TRP ref | Pass | Pass | Emergency /  / Calls open in your phone app. /  / Emergency / 112 / SAPS police / 10111 / Ambulance… |
+| 5 | SOS: full screen, 112 / SAPS 10111 / Ambulance 10177 / fleet desk, location and TRP ref | Pass | Pass | Emergency /  / Calls open in your phone app. /  / Emergency / 112 / SAPS police / 10111 / Ambulance / 10177… |
 | 5 | Emergency 112 reachable in 2 taps from an active-job screen | Pass | Pass |  |
 | 5 | Share my location with fleet desk (placeholder action, queued) | Pass | Pass |  |
 | 4.4 | Reopen goes straight back to the journey and resumes tracking | Pass | Pass |  |
@@ -233,9 +233,9 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.5 | Override reasons: GPS wrong / Site moved / Receiver met me elsewhere / Other | Pass | Pass |  |
 | 4.5 | Within 500 m: swipe-to-confirm (works while moving) | Pass | Pass |  |
 | 4.5 | One swipe, no sheet, goes to sign-off | Pass | Pass |  |
-| 4.5 | Arrival records time, position and accuracy | Pass | Pass | {"lat":-26.20552300444172,"lng":28.27027433171703,"acc":7,"t":1797115013450} |
+| 4.5 | Arrival records time, position and accuracy | Pass | Pass | {"lat":-26.205722475338444,"lng":28.269947019948948,"acc":12,"t":1797164621209} |
 | 4.6 | Full delivery: type name, sign, 1 tap, 1 tap confirm → "Job completed" | Pass | Pass |  |
-| 4.7 | History grouped by week with a summary row (jobs, exceptions, km) | Pass | Pass | This week |
+| 4.7 | History grouped by week, without summary small text | Pass | Pass | This week Germiston → eMalahleni / Last week Germiston → Kimberley |
 | 4.7 | Flags "Arrival away from site" and "GPS off" | Pass | Pass |  |
 | 4.7 | Dev check throws when record times are out of order | Pass | Pass |  |
 | 5 | Profile: Emergency first and red | Pass | Pass | Emergency rgb(196, 31, 31) |
@@ -322,11 +322,11 @@ After review, the original LRI look was brought back. Everything the brief chang
 
 - truck-photo headers on Sign in, Home (with avatar, bell and search bar), History (with the filter inside the photo), Profile, Job detail and Sign-off; content sits on a rounded panel that overlaps the photo
 - the floating white pill navigation, with the current tab in a black pill
-- large rounded white cards; job cards with the TRP reference on top, box icon, round chevron and grey tags
+- large rounded white cards; job cards with route, collection time and distance and a round chevron
 - black pill buttons with the white arrow knob for the main action on each screen
 - pill-shaped input fields, the labelled progress stepper (Open → Done) on job detail, round Navigate and Call buttons on the driving screen, and Cancel / confirm side by side in sheets
 
-Kept from the brief inside that look: SOS placement, Emergency first on Profile, 14 px minimum text, 48 px targets, dark mode (now opt-in: the app opens in the light theme), field borders at 4.2:1, and the dashed outline (not fading) for cards that don't fit your truck. Four checks that only described the brief's flatter visual style (no photo, compact header, no knob buttons, card order) were replaced with checks for the restored design. At 360×740 the photo header means the first job card shows its reference, route, customer and times above the navigation, rather than two whole cards.
+Kept from the brief inside that look: SOS placement, Emergency first on Profile, 14 px minimum text, 48 px targets, dark mode (now opt-in: the app opens in the light theme), field borders at 4.2:1, and the dashed outline (not fading) for cards that don't fit your truck. Four checks that only described the brief's flatter visual style (no photo, compact header, no knob buttons, card order) were replaced with checks for the restored design. The home header is now compact (about 190 px), so at 360×740 the first job cards sit fully above the navigation.
 
 ## Things I could not do, or did differently
 
@@ -360,3 +360,13 @@ Kept from the brief inside that look: SOS placement, Emergency first on Profile,
 9. **Expired jobs.** Should jobs whose window has passed stay visible at the bottom as "Window passed", or disappear? Both are built and a prop decides.
 10. **Claims and the server.** The claim race is simulated. The real server must reserve claims atomically and return "already taken" quickly. What should happen if a claim succeeds on the server but the reply is lost?
 11. **Truck changes.** "My truck has changed" calls the fleet desk. Should drivers be able to request the change in the app instead?
+
+## Decluttering (cards and home header)
+
+Requested after driver review: drop small text that adds little, keep cards clean, and close the gap between the greeting and the search bar.
+
+- **Removed:** "3 for your truck · 5 open", "Updated 10 min ago", the History summary ("1 job · 1 exception · 0 km recorded"), the Driver ID under the greeting, the Profile sub line, and the step and sub lines on the active-job card.
+- **Job cards** show route, collection time and distance. Everything else is on the detail screen (progressive disclosure: one decision per card, details on demand).
+- **History rows** show route, a status chip and the date.
+- **Home header** shrank from about 300 px to about 190 px; the greeting sits 20 px above the search bar.
+- **Principles applied:** signal over noise (every line on a card must help pick a job), progressive disclosure, Gestalt proximity (greeting and search grouped), clear hierarchy (route at 17 px bold, the rest at 15 px), and scannability: drivers compare routes and times down a single column.
