@@ -134,7 +134,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 });
     await boot(p); await signIn(p);
     const hh = await p.locator('[data-screen-label="Home"] .hero').boundingBox();
-    check('UI', 'Home keeps a compact photo header with greeting, bell and search', hh.height >= 150 && hh.height <= 230 && await p.locator('.hero-search input').count() === 1 && await p.locator('.nav').evaluate(n => getComputedStyle(n).borderRadius === '34px'), `${Math.round(hh.height)} px`);
+    check('UI', 'Home keeps a compact photo header (display-type name, bell, search) and a flat tab bar', hh.height >= 150 && hh.height <= 230 && await p.locator('.hero-search input').count() === 1 && await p.locator('.nav').evaluate(n => getComputedStyle(n).borderRadius === '0px') && await p.locator('[data-screen-label="Home"] .hero-title').evaluate(n => getComputedStyle(n).textTransform === 'uppercase'), `${Math.round(hh.height)} px`);
     const navTop = (await p.locator('.nav').boundingBox()).y;
     const full = await p.$$eval('button.jobcard', (els, navTop) => els.filter(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top + 140 <= navTop; }).length, navTop);
     check('4.2', 'First job card (ref, route, customer, times) visible without scrolling at 360×740', full >= 1, `${full} cards with their top 140 px visible`);
@@ -408,7 +408,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await scan(p, 'history'); await shot(p, 'history');
     await p.click('.nav button:has-text("Profile")'); await p.waitForTimeout(300);
     const first = await p.evaluate(() => { const s = document.querySelector('[data-screen-label="Profile"] .pad').firstElementChild; return [s.innerText.split('\n')[0], getComputedStyle(s).backgroundColor]; });
-    check('5', 'Profile: Emergency first and red', first[0] === 'Emergency' && /196, 31, 31/.test(first[1]), first.join(' '));
+    check('5', 'Profile: Emergency first and red', first[0] === 'Emergency' && /211, 0, 5/.test(first[1]), first.join(' '));
     const pt = await p.locator('[data-screen-label="Profile"]').innerText();
     check('5', '"About this prototype" and "Reset" are not on the profile', !/About this prototype/.test(pt) && !/Reset/.test(pt));
     check('5', '"My truck has changed" row; fleet desk numbers marked as samples', /My truck has changed/.test(pt) && /sample number/.test(pt));
@@ -447,10 +447,10 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, colorScheme: 'dark', deviceScaleFactor: 1 });
     await boot(p); await signIn(p);
     const light = await p.evaluate(() => getComputedStyle(document.querySelector('.lri')).backgroundColor);
-    check('7', 'Light (white) theme by default, even when the phone is in dark mode', /244, 244, 244/.test(light), light);
+    check('7', 'Light (white) theme by default, even when the phone is in dark mode', /255, 255, 255/.test(light), light);
     await setDev(p, { theme: 'system' });
     const bg = await p.evaluate(() => getComputedStyle(document.querySelector('.lri')).backgroundColor);
-    check('7', '"Follow phone" theme turns dark when the phone is in dark mode', /12, 14, 17/.test(bg), bg);
+    check('7', '"Follow phone" theme turns dark when the phone is in dark mode', /17, 17, 17/.test(bg), bg);
     await scan(p, 'home-dark'); await shot(p, 'home-dark-360');
     await p.click('button.jobcard[data-ref="TRP-1211"]'); await p.waitForTimeout(400); await shot(p, 'detail-dark-360');
     await c.close();

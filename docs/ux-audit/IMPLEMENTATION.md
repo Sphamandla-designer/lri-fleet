@@ -256,6 +256,8 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 
 ## Measured contrast ratios
 
+> These were measured for the earlier palette. For the current black, white and grey palette, see [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md#contrast-measured).
+
 Computed with the WCAG 2.x relative-luminance formula from the CSS token values, rounded to one decimal.
 
 | Pair | Light | Dark | Needs |
@@ -370,3 +372,13 @@ Requested after driver review: drop small text that adds little, keep cards clea
 - **History rows** show route, a status chip and the date.
 - **Home header** shrank from about 300 px to about 190 px; the greeting sits 20 px above the search bar.
 - **Principles applied:** signal over noise (every line on a card must help pick a job), progressive disclosure, Gestalt proximity (greeting and search grouped), clear hierarchy (route at 17 px bold, the rest at 15 px), and scannability: drivers compare routes and times down a single column.
+
+## Editorial design system
+
+The app now follows the editorial design spec supplied in December 2026: photo headers with one uppercase display headline, a black, white and grey interface, pill controls, square flat cards and no drop shadows. Tokens, type, radii, contrast and the places where the app departs from the spec for drivers are in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
+
+- The display font (Anton, open licence) is embedded, so the file still works offline.
+- The welcome headline now sits on the photo. The job detail headline is the route.
+- The floating pill navigation was replaced by a flat tab bar with an underline under the current tab.
+- The arrow knob was removed from the main buttons. The loading spinner still shows inside the button while it works.
+- The checks that encoded the old colours (background, SOS red, rounded nav) were updated to the new values.

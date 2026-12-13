@@ -5,18 +5,18 @@ const APP = process.env.APP || 'file://' + path.resolve(__dirname, '../../../LRI
 const OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(require('os').tmpdir(), 'lri-versions'); fs.mkdirSync(OUT, { recursive: true });
 const EXPECT = {
   'First time on the app': ['Welcome', /How a job works|Claim/, /Get started/],
-  'First day, just activated': ['Home', /New to LRI Fleet\?/, /Bongani/],
-  'Returning driver, signed out': ['Welcome', /Welcome back, Sipho/, /Continue as Sipho/],
-  'Account not active': ['Welcome', /Welcome back, Mandla/, /Continue as Mandla/],
+  'First day, just activated': ['Home', /New to LRI Fleet\?/, /Bongani/i],
+  'Returning driver, signed out': ['Welcome', /Welcome back, Sipho/i, /Continue as Sipho/],
+  'Account not active': ['Welcome', /Welcome back, Mandla/i, /Continue as Mandla/],
   'Signed in, looking for work': ['Home', /Available jobs/, /Germiston → Mbombela/],
-  'Quiet day, no jobs': ['Home', /No jobs/i, /Sipho/],
-  'No signal': ['Home', /offline|no signal/i, /Sipho/],
+  'Quiet day, no jobs': ['Home', /No jobs/i, /Sipho/i],
+  'No signal': ['Home', /offline|no signal/i, /Sipho/i],
   'Job claimed, not started': ['Home', /TRP-1211/, /Start/i],
   'On the road': ['Journey', /Lowveld Agri Co-op/, /km to go/],
   'Arrived, needs sign-off': ['Sign-off', /What happened\?/, /Germiston → Mbombela/],
   'Sign-off half done': ['Sign-off', /draft/i, /Germiston → Mbombela/],
   'Just finished a delivery': ['Home', /Recently done|Delivered/, /Germiston → Richards Bay/],
-  'Finished with no signal': ['Home', /4 updates are saved on this phone/, /Sipho/],
+  'Finished with no signal': ['Home', /4 updates are saved on this phone/, /Sipho/i],
 };
 (async () => {
   const b = await chromium.launch(); const errs = []; const res = [];
