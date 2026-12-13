@@ -1,8 +1,8 @@
 // Acceptance run for the LRI Fleet driver prototype. Usage: node ac.js [outdir]
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
-const APP = 'file://' + path.resolve(__dirname, '../../../LRI Fleet Driver (standalone).html');
-const OUT = path.join(__dirname, process.argv[2] || 'out');
+const APP = process.env.APP || 'file://' + path.resolve(__dirname, '../../../LRI Fleet Driver (standalone).html');
+const OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(require('os').tmpdir(), 'lri-acceptance');
 fs.mkdirSync(OUT, { recursive: true });
 const results = [], errors = [];
 const check = (id, name, ok, detail) => { results.push({ id, name, ok: !!ok, detail: detail || '' }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}  ${name}${detail ? '  — ' + detail : ''}`); };

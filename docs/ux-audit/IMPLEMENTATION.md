@@ -5,17 +5,17 @@ This document covers the work done against *LRI Fleet Driver: implementation pro
 `class Component extends DCLogic` with view models, and the domain services on `window.LRI`.
 Both were extended in place, not replaced.
 
-**How it was checked:** `implementation/acceptance-test.js` is a Playwright script that drives the
+**How it was checked:** `implementation/acceptance-test.cjs` is a Playwright script that drives the
 real file through every flow below. It ran twice: in the 440 px device frame and full screen at
 360×740. Both runs passed 96 of 96 checks with no console errors. The screenshots in
 `implementation/` come from those runs.
 
 ```bash
-node docs/ux-audit/implementation/acceptance-test.js
+node docs/ux-audit/implementation/acceptance-test.cjs
 ```
 
 ```bash
-PHONE=1 node docs/ux-audit/implementation/acceptance-test.js out360
+PHONE=1 node docs/ux-audit/implementation/acceptance-test.cjs out360
 ```
 
 The script needs Node and Playwright with Chromium. It writes screenshots and `results.json` to
