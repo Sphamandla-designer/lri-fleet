@@ -7,7 +7,7 @@ Both were extended in place, not replaced.
 
 **How it was checked:** `implementation/acceptance-test.js` is a Playwright script that drives the
 real file through every flow below. It ran twice: in the 440 px device frame and full screen at
-360×740. Both runs passed 95 of 95 checks with no console errors. The screenshots in
+360×740. Both runs passed 96 of 96 checks with no console errors. The screenshots in
 `implementation/` come from those runs.
 
 ```bash
@@ -27,7 +27,7 @@ The script needs Node and Playwright with Chromium. It writes screenshots and `r
 |---|---|
 | All driver-facing words | `STR` (alias `S`) at the top of the component script. Nothing is translated yet. |
 | Status colours | One `STATUS_STYLE` map: blue = available / info, green = on track / delivered, amber = exception / at risk, red = failure / SOS, grey outline = eligibility / inactive |
-| Design tokens | CSS variables on `.lri`, with light and dark sets. Dark follows the system setting; the dev menu can force either theme. |
+| Design tokens | CSS variables on `.lri`, with light and dark sets. Light (white) is the default; the dev menu's Theme row switches to Dark or "Follow phone". |
 | Business rules, outbox, GPS rules | The services script (`window.LRI`): `JobStore`, `Sync`, `GpsTracker`, `GPS`, `validateSignoff`, `photoRequired` |
 | Test conditions | Component props (`gpsMode`, `marketplace`, `historyState`, `network`, `speed`, `distanceToSite`, `windowState`, `expiredJobs`, `theme`), overridden by the dev menu |
 | Dev menu | Tap **Version 3.0.0** five times, on Welcome or Profile. This is the only place that mentions simulation, the prototype or a reset. |
@@ -246,7 +246,8 @@ Section numbers follow the brief. "Keep" is the list of things that already work
 | 4.2 | With an active job the list collapses to "4 jobs open: finish TRP-1222 to claim another" | Pass | Pass | 4 jobs open: finish TRP-1222 to claim another Show |
 | 4.2 | Expanded cards are visibly not claimable | Pass | Pass | 2 cards, all muted with "Finish TRP-1222 first" |
 | 5 | Sign out keeps the active-job warning | Pass | Pass |  |
-| 7 | Dark mode follows the system setting | Pass | Pass | rgb(12, 14, 17) |
+| 7 | Light (white) theme by default, even when the phone is in dark mode | Pass | Pass | rgb(244, 244, 244) |
+| 7 | "Follow phone" theme turns dark when the phone is in dark mode | Pass | Pass | rgb(12, 14, 17) |
 | Keep | Focus moves into sheets, stays there, Escape closes and restores focus | Pass | Pass | Claim job |
 | 7 | No "company code", "Submit", "OK", simulated, prototype or debug wording on driver screens | Pass | Pass |  |
 | 7 | No text below 14 px | Pass | Pass |  |
@@ -325,7 +326,7 @@ After review, the original LRI look was brought back. Everything the brief chang
 - black pill buttons with the white arrow knob for the main action on each screen
 - pill-shaped input fields, the labelled progress stepper (Open → Done) on job detail, round Navigate and Call buttons on the driving screen, and Cancel / confirm side by side in sheets
 
-Kept from the brief inside that look: SOS placement, Emergency first on Profile, 14 px minimum text, 48 px targets, dark mode, field borders at 4.2:1, and the dashed outline (not fading) for cards that don't fit your truck. Four checks that only described the brief's flatter visual style (no photo, compact header, no knob buttons, card order) were replaced with checks for the restored design. At 360×740 the photo header means the first job card shows its reference, route, customer and times above the navigation, rather than two whole cards.
+Kept from the brief inside that look: SOS placement, Emergency first on Profile, 14 px minimum text, 48 px targets, dark mode (now opt-in: the app opens in the light theme), field borders at 4.2:1, and the dashed outline (not fading) for cards that don't fit your truck. Four checks that only described the brief's flatter visual style (no photo, compact header, no knob buttons, card order) were replaced with checks for the restored design. At 360×740 the photo header means the first job card shows its reference, route, customer and times above the navigation, rather than two whole cards.
 
 ## Things I could not do, or did differently
 

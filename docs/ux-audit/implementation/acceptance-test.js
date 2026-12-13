@@ -425,7 +425,7 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
     await p.click('.nav button:has-text("Home")'); await shot(p, 'home-dark-forced');
     await p.click('.nav button:has-text("Profile")');
     for (let i = 0; i < 5; i++) await p.click('button[aria-label="App version 3.0.0"]');
-    await p.click('[role=dialog] button.opt:has-text("System")'); await p.keyboard.press('Escape');
+    await p.click('[role=dialog] button.opt:has-text("Follow phone")'); await p.keyboard.press('Escape');
     // sign out keeps the active-job warning
     await p.click('.nav button:has-text("Home")');
     await p.click('button.jobcard:has-text("TRP-1222")'); await p.click('.dock button:has-text("Claim job")'); await p.click('[role=dialog] button:has-text("Claim job")'); await p.waitForTimeout(1300);
@@ -447,8 +447,11 @@ async function outbox(p) { return p.evaluate(() => (JSON.parse(localStorage.getI
   {
     const { c, p } = await ctx(b, { viewport: { width: 360, height: 740 }, colorScheme: 'dark', deviceScaleFactor: 1 });
     await boot(p); await signIn(p);
+    const light = await p.evaluate(() => getComputedStyle(document.querySelector('.lri')).backgroundColor);
+    check('7', 'Light (white) theme by default, even when the phone is in dark mode', /244, 244, 244/.test(light), light);
+    await setDev(p, { theme: 'system' });
     const bg = await p.evaluate(() => getComputedStyle(document.querySelector('.lri')).backgroundColor);
-    check('7', 'Dark mode follows the system setting', /12, 14, 17/.test(bg), bg);
+    check('7', '"Follow phone" theme turns dark when the phone is in dark mode', /12, 14, 17/.test(bg), bg);
     await scan(p, 'home-dark'); await shot(p, 'home-dark-360');
     await p.click('button.jobcard:has-text("TRP-1211")'); await p.waitForTimeout(400); await shot(p, 'detail-dark-360');
     await c.close();
