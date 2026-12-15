@@ -7,8 +7,6 @@ is: sign in → find job → claim → start → drive → arrive → client sig
 The older React app in `src/` was not changed.
 
 > **Follow-up:** the implementation brief that came after this audit is covered in [IMPLEMENTATION.md](IMPLEMENTATION.md): changelog by phase, acceptance results, contrast ratios and open questions for LRI.
->
-> **Design system:** the current look (photo headers, black, white and grey interface, pill controls) is described in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
 
 **Method:** a heuristic evaluation by one reviewer (Nielsen's 10 heuristics with 0–4
 severity, Laws of UX, Cooper's excise and posture analysis, and WCAG 2.2). It also checked
